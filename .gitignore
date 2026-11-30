@@ -41,6 +41,11 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# supabase local
+# supabase local & local databases
 supabase/.branches
 supabase/.temp
+*.sqlite
+*.sqlite3
+*.db
+*.key
+*.p12
