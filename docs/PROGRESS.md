@@ -2,44 +2,40 @@
 
 ## Current Status
 - **Repository**: Connected to `https://github.com/er-rupesh7/instituteOS.git` (`main` branch).
-- **Latest Completed Phase**: **Phase 2.5 — Product Audit, UI/UX Correction & Local Developer Control Center** (Verified via TypeScript, ESLint, Vitest, Next.js Build, Dev Diagnostics Smoke Check, and Playwright E2E).
+- **Latest Completed Phase**: **Phase 3A — Live Supabase Readiness, Database Verification & Multi-Tenant Security Audit** (Verified via read-only Supabase probes, SQL migration audit, TypeScript, ESLint, Vitest, Next.js Build, Dev Diagnostics Smoke Check, and Playwright E2E).
 - **Date**: 2026-12-01
 
 ---
 
 ## Feature & Verification Matrix (Honest Status)
 
-### 1. Implemented and Verified (Typecheck + Lint + Vitest + Build + Playwright E2E)
-- **Full Product Audit ([PRODUCT_AUDIT.md](./PRODUCT_AUDIT.md))**:
-  - Inspected all public pages, logins, portals, CMS website builder, manual payment center, branding config, super admin, migrations, and security boundaries across all 10 audit criteria.
-- **UI/UX & Navigation Corrections**:
-  - Added role-aligned visual portal themes (`student`, `parent`, `teacher`, `management`, `admin`, `super-admin`), working **Sign Out**, **Institute Home** navigation, and proper `#hash` active highlights in `src/components/layouts/PortalShell.tsx`.
-  - Added shared skeleton primitives (`src/components/ui/skeleton.tsx`) and portal route loading skeleton (`src/app/[locale]/(portals)/loading.tsx`).
-  - Added interactive lead pipeline stage selector (`ManagementLeadsClient.tsx` -> `PATCH /api/v1/crm/leads`) on `/management`.
-  - Added `#proctoring` and `#scholarships` operational queue sections on `/admin`, loading/submitting states + `"Open Website Builder"` shortcut + admitted students roster table in `AdminOperationsClient.tsx`.
-  - Added item Publish/Unpublish toggles, Delete actions (`POST /api/v1/website/items`), submitting feedback, empty states, and enriched Live Preview in `WebsiteBuilderClient.tsx`.
-  - Replaced misleading `"Sign In"` CTA on `/teacher` with honest session recognition for authenticated staff.
-  - Gated public institute self-onboarding (`POST /api/v1/orgs/onboard`) behind `ALLOW_PUBLIC_ORG_ONBOARDING=true` (returns `403 PUBLIC_ONBOARDING_DISABLED` when disabled).
-- **Local-Only Developer Control Center (`/__local/diagnostics` & `/api/__local/diagnostics`)**:
-  - Implemented via Next.js escaped underscore routes (`src/app/%5F%5Flocal/diagnostics/page.tsx` and `src/app/api/%5F%5Flocal/diagnostics/route.ts`) + `src/lib/diagnostics/collector.ts` + `src/components/diagnostics/DiagnosticsDashboardClient.tsx`.
-  - Enforces **triple-layer production lockout** (`src/middleware.ts`, page `notFound()`, and API `404` whenever `NODE_ENV !== "development"`), plus `src/app/robots.ts` disallowing `/__local` and `/api/`.
-  - Strictly excludes environment secret values, raw connection strings, JWTs (`sanitizeErrorMessage`), and student/parent PII.
-- **Database Schema & Migration Separation (`docs/DATABASE_SCHEMA.md` & `supabase/migrations/202612010007_local_diagnostics_rpc.sql`)**:
-  - Clearly distinguishes (1) Designed schema, (2) Migration files authored (`0001`–`0007` + `seed.sql`), (3) Migrations actually applied, and (4) Live DB features verified.
+### 1. Completed in Phase 3A (Evidence-Based Audit & Diagnostics Hardening)
+- **Live Supabase Audit Report ([SUPABASE_LIVE_AUDIT.md](./SUPABASE_LIVE_AUDIT.md))**:
+  - Verified configuration source (`.env.local` only; no local `supabase` CLI or linked `supabase/config.toml` / `.temp`) and verified matching project refs between `NEXT_PUBLIC_SUPABASE_URL` (`https://viau***.supabase.co`) and `DATABASE_URL` (`db.viau***.supabase.co:5432`) without exposing credentials.
+  - Executed read-only HTTP/OpenAPI/Auth/Storage probes:
+    - Auth health: `200` (`GoTrue v2.199.0` — **Connected**)
+    - PostgREST OpenAPI (`/rest/v1/`): `200`, `PUBLIC_DEFINITIONS_COUNT: 0`, `RPC_PATHS: []`
+    - `organizations` non-HEAD select: `404 PGRST205` (`public.organizations` missing)
+    - `get_schema_diagnostics()`: `404 PGRST202` (migration `0007` not applied)
+    - Storage `listBuckets()`: `200`, `[]` (`0` buckets created remotely)
+    - Direct Postgres host (`db.<ref>.supabase.co:5432`): IPv6-only DNS (`family: 6`), local TCP timeout (`TCP_POSTGRES_ERR: timeout`).
+  - Audited all 7 migrations (`0001`–`0007`: **53 tables**, **53 RLS-enabled tables**, **104 RLS policies**, **5 Storage buckets**) and documented concrete SQL hardening findings (`director`/`management` role parity gaps in `0001`–`0005` policies, missing `student-documents` `INSERT` policy, and `storage_path_org_id` `search_path`).
+- **Developer Control Center Hardening (`/__local/diagnostics`)**:
+  - Updated [collector.ts](file:///Users/rupeshkumar/Documents/Antigravity%20Projects/Ed-Teach%20Platform/src/lib/diagnostics/collector.ts) and [DiagnosticsDashboardClient.tsx](file:///Users/rupeshkumar/Documents/Antigravity%20Projects/Ed-Teach%20Platform/src/components/diagnostics/DiagnosticsDashboardClient.tsx) to distinguish all 6 runtime states (`connected`, `not_configured`, `partially_configured`, `disconnected`, `permission_denied`, `unknown`), fix PostgREST `HEAD` false-positive (`204/null` on missing tables), probe OpenAPI + expected storage buckets, and strictly return `null` (`"Unavailable"`) whenever catalog/RLS/migration counts cannot be observed (never displaying `0` for unknown counts).
+- **Database Verification Tests ([diagnostics.test.ts](file:///Users/rupeshkumar/Documents/Antigravity%20Projects/Ed-Teach%20Platform/src/lib/diagnostics/diagnostics.test.ts))**:
+  - Added tests for `not_configured` (`null` unavailable counts), `partially_configured` (OpenAPI 0 defs + `PGRST205`/`PGRST202`), `permission_denied` (`401`/`403`), and automated SQL verification asserting all 53 tables enable RLS, `question_answer_keys` restricts access to staff only, and all 4 private buckets set `public = false`.
 
-### 2. Live Supabase & Migration Status (Observed During Verification)
-- **Supabase Project Connection**: `.env.local` is connected to Supabase (`databaseStatus: "connected"`, `authStatus: "healthy"`, `storageStatus: "connected"`, `bucketCount: 0`).
-- **Pending Live Migrations**: `/api/__local/diagnostics` (verified in dev mode at `http://127.0.0.1:3102`) reported `metadataSource: "unavailable"` because `public.get_schema_diagnostics()` is not yet in the live Supabase schema cache. Apply `supabase/migrations/202612010001` through `202612010007` (plus optional `supabase/seed.sql`) via `supabase db push` or Supabase SQL Editor to populate live tables, buckets, and the schema explorer.
-
-### 3. Next Recommended Phase (Waiting for Instruction)
-- **Phase 3**: Interactive `/teacher` portal (Question Bank, Test Builder, DPP Generator, Attendance, Remedial Mentor) and live `/student` + `/student/exam/[attemptId]` workflows, preceded by pushing migrations `0001`–`0007` and creating Storage buckets in Supabase.
+### 2. Next Recommended Steps (Before Director Control Center / Phase 3)
+1. Apply SQL migrations `0001`–`0007` (+ optional `supabase/seed.sql`) via **Supabase Dashboard → SQL Editor** in ascending order (or `supabase db push` with the IPv4 Session Pooler) and verify `overallStatus = connected`, `publicTablesCount = 53`, `bucketCount = 5`, and `rlsCoveragePercent = 100%` at `/__local/diagnostics`.
+2. *(Recommended before direct-JWT director features)* Author hardening migration `0008` to align `director`/`management` RLS policies on `0001`–`0005` tables and `branding-assets`, add `student-documents` `INSERT` policy, and set `SET search_path = public` on `storage_path_org_id`.
+3. Begin **Phase 3 (Teacher, Student & Director Control Center Portals)**.
 
 ---
 
 ## Latest Verification Run
-- `npm run typecheck`: Passed (0 errors)
-- `npm run lint`: Passed (0 errors, 0 warnings)
-- `npm run test`: Passed — 9 test files, 35 tests (`diagnostics.test.ts` adds 6 tests for dev-only access, prod 404 lockout, secret redaction, missing credentials, and PII-free RPC hierarchy)
-- `npm run build`: Passed — 32 static + dynamic/API routes compiled (`/__local/diagnostics` & `/api/__local/diagnostics` present in build, blocked by middleware/runtime in prod)
-- `npm run test:e2e`: Passed — 10/10 Playwright tests (10.0s), including `360px`–`1366px` overflow checks, production `404` lockout on `/__local/diagnostics` & `/api/__local/diagnostics`, and `403` onboarding gate
-- Dev diagnostics smoke check (`next dev --port 3102`): `/__local/diagnostics` -> HTTP 200; `/api/__local/diagnostics` -> HTTP 200 JSON (`databaseStatus: "connected"`, zero secrets/PII)
+- `npm run typecheck`: Passed (`0` errors)
+- `npm run lint`: Passed (`0` errors, `0` warnings)
+- `npm run test`: Passed — **9 test files, 38 tests**
+- `npm run build`: Passed cleanly (`/__local/diagnostics` & `/api/__local/diagnostics` built, gated to `404` in production)
+- `npm run test:e2e`: Passed — **10/10 Playwright tests** (`32.5s`), verifying `360px`–`1366px` responsiveness, production `404` lockout on `/__local/diagnostics` & `/api/__local/diagnostics`, and `403` onboarding gate
+- Dev diagnostics smoke check (`next dev --port 3102`): `/__local/diagnostics` -> HTTP `200`; `/api/__local/diagnostics` -> HTTP `200` reporting `overallStatus: "partially_configured"`, `schemaCount: null`, `tableCount: null`, `openApiPublicTableCount: 0`, `appliedCount: null`, `pendingCount: null`, `bucketCount: 0` (5/5 expected buckets `exists: false`), zero secrets/PII

@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -7,7 +9,7 @@ vi.mock("next-intl/middleware", () => ({
 
 const mockRpc = vi.fn();
 const mockListBuckets = vi.fn();
-const mockFromSelect = vi.fn();
+const mockOrgsLimit = vi.fn();
 
 vi.mock("@/lib/supabase/admin", () => ({
   createSupabaseAdminClient: vi.fn(() => ({
@@ -16,7 +18,11 @@ vi.mock("@/lib/supabase/admin", () => ({
       listBuckets: mockListBuckets,
     },
     from: vi.fn(() => ({
-      select: mockFromSelect,
+      select: vi.fn(() => ({
+        limit: mockOrgsLimit,
+        count: null,
+        error: null,
+      })),
     })),
   })),
 }));
@@ -43,6 +49,9 @@ describe("local developer diagnostics & production security lockout", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    delete mutableEnv.NEXT_PUBLIC_SUPABASE_URL;
+    delete mutableEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    delete mutableEnv.SUPABASE_SERVICE_ROLE_KEY;
     mockValidateEnvironment.mockReturnValue({
       supabasePublicReady: false,
       supabaseServerReady: false,
@@ -140,24 +149,132 @@ describe("local developer diagnostics & production security lockout", () => {
     expect(json.data.supabase.databaseStatus).toBe("not_configured");
   });
 
-  it("handles missing Supabase credentials safely and never leaks env secret values", async () => {
+  it("returns not_configured with null unavailable counts when credentials are absent and never leaks env secrets", async () => {
+    const { collectLocalDiagnostics } = await import(
+      "@/lib/diagnostics/collector"
+    );
+
+    mutableEnv.NODE_ENV = "development";
+    delete mutableEnv.NEXT_PUBLIC_SUPABASE_URL;
+    delete mutableEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    delete mutableEnv.SUPABASE_SERVICE_ROLE_KEY;
+
+    const snapshot = await collectLocalDiagnostics();
+    const serialized = JSON.stringify(snapshot);
+
+    expect(snapshot.supabase.configured).toBe(false);
+    expect(snapshot.supabase.overallStatus).toBe("not_configured");
+    expect(snapshot.supabase.databaseStatus).toBe("not_configured");
+    // Must NEVER display 0 when actual value is unavailable
+    expect(snapshot.database.schemaCount).toBeNull();
+    expect(snapshot.database.tableCount).toBeNull();
+    expect(snapshot.migrations.appliedCount).toBeNull();
+    expect(snapshot.migrations.pendingCount).toBeNull();
+    expect(snapshot.storage.bucketCount).toBeNull();
+    expect(snapshot.securityInspection.publicTablesCount).toBeNull();
+    expect(snapshot.securityInspection.rlsCoveragePercent).toBeNull();
+    expect(snapshot.migrations.files.length).toBeGreaterThanOrEqual(7);
+    expect(serialized).not.toContain("SUPABASE_SERVICE_ROLE_KEY=");
+  });
+
+  it("distinguishes partially_configured when REST/Auth succeed but migrations & RPC are pending", async () => {
     const { collectLocalDiagnostics } = await import(
       "@/lib/diagnostics/collector"
     );
 
     mutableEnv.NODE_ENV = "development";
     mutableEnv.NEXT_PUBLIC_SUPABASE_URL = "https://mockproj.supabase.co";
-    mutableEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-secret-sample-xyz";
-    mutableEnv.SUPABASE_SERVICE_ROLE_KEY = "service-role-secret-sample-999";
+    mutableEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-public-sample";
+    mutableEnv.SUPABASE_SERVICE_ROLE_KEY = "service-role-super-secret";
+
+    mockValidateEnvironment.mockReturnValue({
+      supabasePublicReady: true,
+      supabaseServerReady: true,
+      paymentProvider: "manual",
+      missingKeys: [],
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string | URL) => {
+        const url = String(input);
+        if (url.endsWith("/rest/v1/")) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ definitions: {}, paths: {} }), { status: 200 }),
+          );
+        }
+        return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+      }),
+    );
+
+    mockListBuckets.mockResolvedValue({ data: [], error: null });
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: {
+        code: "PGRST202",
+        message: "Could not find the function public.get_schema_diagnostics",
+      },
+    });
+    mockOrgsLimit.mockResolvedValue({
+      data: null,
+      status: 404,
+      error: {
+        code: "PGRST205",
+        message: "Could not find the table 'public.organizations' in the schema cache",
+      },
+    });
 
     const snapshot = await collectLocalDiagnostics();
-    const serialized = JSON.stringify(snapshot);
+    expect(snapshot.supabase.overallStatus).toBe("partially_configured");
+    expect(snapshot.supabase.databaseStatus).toBe("partially_configured");
+    expect(snapshot.supabase.authStatus).toBe("connected");
+    expect(snapshot.supabase.storageStatus).toBe("connected");
+    expect(snapshot.storage.bucketCount).toBe(0);
+    expect(snapshot.database.openApiPublicTableCount).toBe(0);
+    expect(snapshot.database.schemaCount).toBeNull();
+    expect(snapshot.database.tableCount).toBeNull();
+    expect(snapshot.migrations.appliedCount).toBeNull();
+    expect(snapshot.securityInspection.publicTablesCount).toBeNull();
+    expect(snapshot.storage.expectedBuckets.every((b) => b.exists === false)).toBe(true);
+  });
 
-    expect(snapshot.supabase.configured).toBe(false);
-    expect(snapshot.supabase.databaseStatus).toBe("not_configured");
-    expect(snapshot.migrations.files.length).toBeGreaterThanOrEqual(7);
-    expect(serialized).not.toContain("anon-secret-sample-xyz");
-    expect(serialized).not.toContain("service-role-secret-sample-999");
+  it("reports permission_denied when Supabase rejects service credentials (HTTP 401/403)", async () => {
+    const { collectLocalDiagnostics } = await import(
+      "@/lib/diagnostics/collector"
+    );
+
+    mutableEnv.NODE_ENV = "development";
+    mutableEnv.NEXT_PUBLIC_SUPABASE_URL = "https://mockproj.supabase.co";
+    mutableEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-public-sample";
+    mutableEnv.SUPABASE_SERVICE_ROLE_KEY = "invalid-secret-key";
+
+    mockValidateEnvironment.mockReturnValue({
+      supabasePublicReady: true,
+      supabaseServerReady: true,
+      paymentProvider: "manual",
+      missingKeys: [],
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("Unauthorized", { status: 401 })),
+    );
+
+    mockListBuckets.mockResolvedValue({
+      data: null,
+      error: { message: "Invalid JWT / Unauthorized" },
+    });
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { code: "42501", message: "permission denied for function" },
+    });
+
+    const snapshot = await collectLocalDiagnostics();
+    expect(snapshot.supabase.overallStatus).toBe("permission_denied");
+    expect(snapshot.supabase.databaseStatus).toBe("permission_denied");
+    expect(snapshot.supabase.authStatus).toBe("permission_denied");
+    expect(snapshot.supabase.storageStatus).toBe("permission_denied");
+    expect(snapshot.storage.bucketCount).toBeNull();
   });
 
   it("returns structured schema hierarchy and aggregate stats without private student PII when connected", async () => {
@@ -248,16 +365,73 @@ describe("local developer diagnostics & production security lockout", () => {
     const snapshot = await collectLocalDiagnostics();
     const serialized = JSON.stringify(snapshot);
 
+    expect(snapshot.supabase.overallStatus).toBe("connected");
     expect(snapshot.supabase.databaseStatus).toBe("connected");
-    expect(snapshot.supabase.authStatus).toBe("healthy");
+    expect(snapshot.supabase.authStatus).toBe("connected");
     expect(snapshot.supabase.storageStatus).toBe("connected");
     expect(snapshot.database.metadataSource).toBe("rpc");
+    expect(snapshot.database.schemaCount).toBe(1);
+    expect(snapshot.database.tableCount).toBe(1);
     expect(snapshot.database.tables[0]?.name).toBe("students");
     expect(snapshot.statistics.counts.students).toBe(12);
+    expect(snapshot.securityInspection.rlsCoveragePercent).toBe(100);
     expect(snapshot.securityInspection.rlsDisabledTables).toHaveLength(0);
     expect(snapshot.storage.buckets[0]?.public).toBe(false);
     // Ensure zero secrets or student PII leak
     expect(serialized).not.toContain("service-role-super-secret");
     expect(serialized).not.toContain("+91");
+  });
+
+  it("verifies all 53 tables in migrations 0001-0006 enable RLS and isolate answer keys & private buckets", () => {
+    const migDir = path.join(process.cwd(), "supabase", "migrations");
+    const files = fs
+      .readdirSync(migDir)
+      .filter((f) => f.endsWith(".sql"))
+      .sort();
+
+    expect(files).toHaveLength(7);
+
+    const ddlSql = files
+      .filter((f) => !f.includes("0007_"))
+      .map((f) => fs.readFileSync(path.join(migDir, f), "utf8"))
+      .join("\n");
+
+    const createdTables = [...ddlSql.matchAll(/CREATE TABLE public\.([a-z0-9_]+)/g)].map(
+      (m) => m[1],
+    );
+    const rlsTables = new Set(
+      [...ddlSql.matchAll(/ALTER TABLE public\.([a-z0-9_]+) ENABLE ROW LEVEL SECURITY/g)].map(
+        (m) => m[1],
+      ),
+    );
+
+    expect(createdTables.length).toBe(53);
+    for (const tbl of createdTables) {
+      expect(rlsTables.has(tbl), `Missing ENABLE ROW LEVEL SECURITY for ${tbl}`).toBe(true);
+    }
+
+    // Answer keys policy must restrict strictly to staff roles and exclude student/parent
+    const m0003 = fs.readFileSync(
+      path.join(migDir, "202612010003_assessment_proctoring.sql"),
+      "utf8",
+    );
+    expect(m0003).toMatch(
+      /CREATE POLICY "question_answer_keys_staff_only"[\s\S]*ARRAY\['owner', 'admin', 'teacher'\]/,
+    );
+
+    // Private buckets must be created with public = false
+    const m0001 = fs.readFileSync(
+      path.join(migDir, "202612010001_core_tenancy_rbac.sql"),
+      "utf8",
+    );
+    const m0005 = fs.readFileSync(
+      path.join(migDir, "202612010005_manual_payments_branding_superadmin.sql"),
+      "utf8",
+    );
+    expect(m0001).toContain("('proctoring-snapshots', 'proctoring-snapshots', false)");
+    expect(m0001).toContain("('student-documents', 'student-documents', false)");
+    expect(m0001).toContain("('fee-receipts', 'fee-receipts', false)");
+    expect(m0005).toContain("('payment-proofs', 'payment-proofs', false)");
+    expect(m0005).toContain("('branding-assets', 'branding-assets', true)");
   });
 });

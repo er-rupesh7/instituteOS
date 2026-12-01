@@ -4,6 +4,14 @@ import { execSync } from "child_process";
 import { validateEnvironment } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
+export type DiagnosticServiceStatus =
+  | "connected"
+  | "not_configured"
+  | "partially_configured"
+  | "disconnected"
+  | "permission_denied"
+  | "unknown";
+
 export interface DiagnosticColumnInfo {
   name: string;
   dataType: string;
@@ -51,6 +59,13 @@ export interface DiagnosticBucketInfo {
   createdAt: string | null;
 }
 
+export interface ExpectedBucketCheck {
+  name: string;
+  expectedPublic: boolean;
+  exists: boolean | null;
+  actualPublic: boolean | null;
+}
+
 export interface LocalDiagnosticsSnapshot {
   checkedAt: string;
   application: {
@@ -70,20 +85,26 @@ export interface LocalDiagnosticsSnapshot {
   };
   supabase: {
     configured: boolean;
-    databaseStatus: "connected" | "disconnected" | "not_configured";
-    authStatus: "healthy" | "unreachable" | "not_configured";
-    storageStatus: "connected" | "error" | "not_configured";
-    realtimeStatus: "reachable" | "unknown" | "not_configured";
+    configSource: "local_env" | "unconfigured";
+    cliLinked: boolean;
+    overallStatus: DiagnosticServiceStatus;
+    databaseStatus: DiagnosticServiceStatus;
+    authStatus: DiagnosticServiceStatus;
+    storageStatus: DiagnosticServiceStatus;
+    realtimeStatus: DiagnosticServiceStatus;
     lastError: string | null;
   };
   database: {
     databaseName: string | null;
     serverVersion: string | null;
+    schemaCount: number | null;
+    tableCount: number | null;
+    openApiPublicTableCount: number | null;
     schemas: string[];
     tables: DiagnosticTableInfo[];
     views: { schema: string; name: string }[];
     functions: { schema: string; name: string; resultType: string }[];
-    metadataSource: "rpc" | "unavailable";
+    metadataSource: "rpc" | "openapi_only" | "unavailable";
   };
   statistics: {
     available: boolean;
@@ -93,26 +114,40 @@ export interface LocalDiagnosticsSnapshot {
     totalFiles: number;
     files: string[];
     appliedVersions: string[] | null;
+    appliedCount: number | null;
     pendingFiles: string[] | null;
+    pendingCount: number | null;
     seedStatus: "seeded" | "not_seeded" | "unknown";
     error: string | null;
   };
   storage: {
+    status: DiagnosticServiceStatus;
     connected: boolean;
+    bucketCount: number | null;
     buckets: DiagnosticBucketInfo[];
+    expectedBuckets: ExpectedBucketCheck[];
     error: string | null;
   };
   securityInspection: {
     available: boolean;
     organizationCount: number | null;
-    publicTablesCount: number;
-    tablesWithOrgIdCount: number;
-    rlsEnabledCount: number;
-    rlsDisabledTables: string[];
-    missingTenantPolicyWarnings: string[];
-    missingOrgIndexWarnings: string[];
+    publicTablesCount: number | null;
+    tablesWithOrgIdCount: number | null;
+    rlsEnabledCount: number | null;
+    rlsCoveragePercent: number | null;
+    rlsDisabledTables: string[] | null;
+    missingTenantPolicyWarnings: string[] | null;
+    missingOrgIndexWarnings: string[] | null;
   };
 }
+
+const EXPECTED_BUCKETS: { name: string; expectedPublic: boolean }[] = [
+  { name: "proctoring-snapshots", expectedPublic: false },
+  { name: "student-documents", expectedPublic: false },
+  { name: "fee-receipts", expectedPublic: false },
+  { name: "payment-proofs", expectedPublic: false },
+  { name: "branding-assets", expectedPublic: true },
+];
 
 export function isLocalDiagnosticsAllowed(): boolean {
   return process.env.NODE_ENV === "development";
@@ -121,8 +156,24 @@ export function isLocalDiagnosticsAllowed(): boolean {
 export function sanitizeErrorMessage(raw: string): string {
   return raw
     .replace(/postgres(?:ql)?:\/\/[^\s]+/gi, "[REDACTED_CONNECTION_STRING]")
-    .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[REDACTED_JWT]")
+    .replace(
+      /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
+      "[REDACTED_JWT]",
+    )
     .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]");
+}
+
+function isPermissionDeniedError(
+  status: number | null | undefined,
+  code: string | null | undefined,
+  message: string | null | undefined,
+): boolean {
+  if (status === 401 || status === 403) return true;
+  if (code === "42501" || code === "PGRST301") return true;
+  if (!message) return false;
+  return /permission denied|unauthorized|forbidden|invalid api key|invalid jwt/i.test(
+    message,
+  );
 }
 
 function readPackageVersion(): string {
@@ -170,6 +221,28 @@ function listLocalMigrationFiles(): string[] {
   }
 }
 
+function checkExpectedBuckets(
+  buckets: DiagnosticBucketInfo[] | null,
+): ExpectedBucketCheck[] {
+  return EXPECTED_BUCKETS.map((exp) => {
+    if (buckets === null) {
+      return {
+        name: exp.name,
+        expectedPublic: exp.expectedPublic,
+        exists: null,
+        actualPublic: null,
+      };
+    }
+    const found = buckets.find((b) => b.name === exp.name);
+    return {
+      name: exp.name,
+      expectedPublic: exp.expectedPublic,
+      exists: Boolean(found),
+      actualPublic: found ? found.public : null,
+    };
+  });
+}
+
 export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapshot> {
   const checkedAt = new Date().toISOString();
   const env = validateEnvironment();
@@ -177,6 +250,15 @@ export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapsho
   const migrationFiles = listLocalMigrationFiles();
   const buildIdPresent = fs.existsSync(
     path.join(process.cwd(), ".next", "BUILD_ID"),
+  );
+  const cliLinked =
+    fs.existsSync(path.join(process.cwd(), "supabase", "config.toml")) ||
+    fs.existsSync(path.join(process.cwd(), "supabase", ".temp"));
+
+  const hasAnySupabaseVar = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY,
   );
 
   const emptyCounts: Record<string, number | null> = {
@@ -195,6 +277,10 @@ export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapsho
   };
 
   if (!env.supabaseServerReady) {
+    const configState: DiagnosticServiceStatus = hasAnySupabaseVar
+      ? "partially_configured"
+      : "not_configured";
+
     return {
       checkedAt,
       application: {
@@ -213,17 +299,24 @@ export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapsho
         },
       },
       supabase: {
-        configured: false,
-        databaseStatus: "not_configured",
-        authStatus: "not_configured",
-        storageStatus: "not_configured",
-        realtimeStatus: "not_configured",
-        lastError:
-          "Supabase credentials are not configured in .env.local.",
+        configured: hasAnySupabaseVar,
+        configSource: hasAnySupabaseVar ? "local_env" : "unconfigured",
+        cliLinked,
+        overallStatus: configState,
+        databaseStatus: configState,
+        authStatus: configState,
+        storageStatus: configState,
+        realtimeStatus: configState,
+        lastError: hasAnySupabaseVar
+          ? `Supabase is partially configured. Missing keys: ${env.missingKeys.join(", ")}.`
+          : "Supabase credentials are not configured in .env.local.",
       },
       database: {
         databaseName: null,
         serverVersion: null,
+        schemaCount: null,
+        tableCount: null,
+        openApiPublicTableCount: null,
         schemas: [],
         tables: [],
         views: [],
@@ -238,76 +331,108 @@ export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapsho
         totalFiles: migrationFiles.length,
         files: migrationFiles,
         appliedVersions: null,
+        appliedCount: null,
         pendingFiles: null,
+        pendingCount: null,
         seedStatus: "unknown",
         error: null,
       },
       storage: {
+        status: configState,
         connected: false,
+        bucketCount: null,
         buckets: [],
-        error: "Supabase credentials are not configured.",
+        expectedBuckets: checkExpectedBuckets(null),
+        error: "Supabase server credentials are not fully configured.",
       },
       securityInspection: {
         available: false,
         organizationCount: null,
-        publicTablesCount: 0,
-        tablesWithOrgIdCount: 0,
-        rlsEnabledCount: 0,
-        rlsDisabledTables: [],
-        missingTenantPolicyWarnings: [],
-        missingOrgIndexWarnings: [],
+        publicTablesCount: null,
+        tablesWithOrgIdCount: null,
+        rlsEnabledCount: null,
+        rlsCoveragePercent: null,
+        rlsDisabledTables: null,
+        missingTenantPolicyWarnings: null,
+        missingOrgIndexWarnings: null,
       },
     };
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
   const admin = createSupabaseAdminClient();
 
-  let authStatus: "healthy" | "unreachable" = "unreachable";
-  let realtimeStatus: "reachable" | "unknown" = "unknown";
+  let authStatus: DiagnosticServiceStatus = "disconnected";
+  let realtimeStatus: DiagnosticServiceStatus = "unknown";
+  let storageStatus: DiagnosticServiceStatus = "disconnected";
   let storageConnected = false;
   let storageError: string | null = null;
   let buckets: DiagnosticBucketInfo[] = [];
+  let bucketCount: number | null = null;
 
   try {
     const authRes = await fetch(`${supabaseUrl}/auth/v1/health`, {
       headers: { apikey: anonKey },
       signal: AbortSignal.timeout(4000),
     });
-    if (authRes.ok) authStatus = "healthy";
+    if (authRes.ok) {
+      authStatus = "connected";
+    } else if (authRes.status === 401 || authRes.status === 403) {
+      authStatus = "permission_denied";
+    } else {
+      authStatus = "disconnected";
+    }
   } catch {
-    authStatus = "unreachable";
+    authStatus = "disconnected";
   }
 
   try {
-    const rtRes = await fetch(`${supabaseUrl}/realtime/v1/`, {
-      headers: { apikey: anonKey },
-      signal: AbortSignal.timeout(3000),
-    });
-    // Any HTTP response from /realtime/v1 confirms service reachability
-    if (rtRes.status > 0) realtimeStatus = "reachable";
+    const rtRes = await fetch(
+      `${supabaseUrl}/realtime/v1/api/tenants/realtime-dev/health`,
+      {
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+        },
+        signal: AbortSignal.timeout(3000),
+      },
+    );
+    if (rtRes.ok) {
+      realtimeStatus = "connected";
+    } else if (rtRes.status === 401 || rtRes.status === 403) {
+      realtimeStatus = "permission_denied";
+    } else {
+      realtimeStatus = "unknown";
+    }
   } catch {
-    realtimeStatus = "unknown";
+    realtimeStatus = "disconnected";
   }
 
   try {
     const { data: bucketList, error: bErr } = await admin.storage.listBuckets();
     if (bErr) {
       storageError = sanitizeErrorMessage(bErr.message);
+      storageStatus = isPermissionDeniedError(null, null, bErr.message)
+        ? "permission_denied"
+        : "disconnected";
     } else {
       storageConnected = true;
+      storageStatus = "connected";
       buckets = (bucketList ?? []).map((b) => ({
         id: b.id,
         name: b.name,
         public: Boolean(b.public),
         createdAt: b.created_at ?? null,
       }));
+      bucketCount = buckets.length;
     }
   } catch (err) {
     storageError = sanitizeErrorMessage(
       err instanceof Error ? err.message : "Storage check failed",
     );
+    storageStatus = "disconnected";
   }
 
   // Call least-privileged read-only schema diagnostics RPC
@@ -316,16 +441,88 @@ export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapsho
   );
 
   if (rpcErr || !rpcData) {
-    const sanitized = sanitizeErrorMessage(
+    const sanitizedRpcErr = sanitizeErrorMessage(
       rpcErr?.message ?? "Diagnostic RPC unavailable",
     );
+    const rpcDenied = isPermissionDeniedError(
+      null,
+      rpcErr?.code,
+      rpcErr?.message,
+    );
 
-    // Check basic connectivity via safe count query on organizations
-    const { count: orgCount, error: orgErr } = await admin
-      .from("organizations")
-      .select("id", { count: "exact", head: true });
+    // Probe PostgREST OpenAPI spec (reveals public tables in schema cache) and organisations GET (not HEAD)
+    let openApiTableCount: number | null = null;
+    let restStatus: DiagnosticServiceStatus = rpcDenied
+      ? "permission_denied"
+      : "unknown";
+    let orgCount: number | null = null;
 
-    const dbConnected = !orgErr;
+    if (!rpcDenied) {
+      try {
+        const openApiRes = await fetch(`${supabaseUrl}/rest/v1/`, {
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            Accept: "application/openapi+json",
+          },
+          signal: AbortSignal.timeout(4000),
+        });
+
+        if (openApiRes.ok) {
+          const spec = (await openApiRes.json()) as {
+            definitions?: Record<string, unknown>;
+          };
+          const defs = Object.keys(spec.definitions ?? {});
+          openApiTableCount = defs.length;
+
+          // Non-HEAD select accurately detects PGRST205 missing table vs permission denied
+          const orgRes = await admin.from("organizations").select("id").limit(1);
+          if (!orgRes.error) {
+            const cntRes = await admin
+              .from("organizations")
+              .select("id", { count: "exact", head: true });
+            orgCount = typeof cntRes.count === "number" ? cntRes.count : null;
+            restStatus = "partially_configured";
+          } else if (
+            isPermissionDeniedError(
+              orgRes.status,
+              orgRes.error.code,
+              orgRes.error.message,
+            )
+          ) {
+            restStatus = "permission_denied";
+          } else {
+            restStatus = "partially_configured";
+          }
+        } else if (openApiRes.status === 401 || openApiRes.status === 403) {
+          restStatus = "permission_denied";
+        } else {
+          restStatus = "disconnected";
+        }
+      } catch {
+        restStatus = "disconnected";
+      }
+    }
+
+    const overallStatus: DiagnosticServiceStatus =
+      restStatus === "permission_denied" || storageStatus === "permission_denied"
+        ? "permission_denied"
+        : restStatus === "disconnected" &&
+            authStatus === "disconnected" &&
+            storageStatus === "disconnected"
+          ? "disconnected"
+          : restStatus === "partially_configured"
+            ? "partially_configured"
+            : restStatus;
+
+    const statusDetail =
+      restStatus === "permission_denied"
+        ? `Permission denied while inspecting database metadata (${sanitizedRpcErr}).`
+        : restStatus === "disconnected"
+          ? `Unable to reach Supabase REST / PostgreSQL endpoint (${sanitizedRpcErr}).`
+          : openApiTableCount === 0
+            ? `Supabase API & Auth are reachable, but public schema has 0 exposed tables and diagnostic RPC is missing (${sanitizedRpcErr}). Apply SQL migrations 0001–0007.`
+            : `Connected to Supabase, but diagnostic metadata RPC is pending (${sanitizedRpcErr}). Apply migration 202612010007_local_diagnostics_rpc.sql.`;
 
     return {
       checkedAt,
@@ -346,52 +543,65 @@ export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapsho
       },
       supabase: {
         configured: true,
-        databaseStatus: dbConnected ? "connected" : "disconnected",
+        configSource: "local_env",
+        cliLinked,
+        overallStatus,
+        databaseStatus: restStatus,
         authStatus,
-        storageStatus: storageConnected ? "connected" : "error",
+        storageStatus,
         realtimeStatus,
-        lastError: dbConnected
-          ? `Connected to Supabase, but diagnostic metadata RPC is pending (${sanitized}). Apply migration 202612010007_local_diagnostics_rpc.sql.`
-          : sanitized,
+        lastError: statusDetail,
       },
       database: {
         databaseName: null,
         serverVersion: null,
+        schemaCount: null,
+        tableCount: null,
+        openApiPublicTableCount: openApiTableCount,
         schemas: [],
         tables: [],
         views: [],
         functions: [],
-        metadataSource: "unavailable",
+        metadataSource:
+          openApiTableCount !== null ? "openapi_only" : "unavailable",
       },
       statistics: {
-        available: dbConnected,
+        available: false,
         counts: {
           ...emptyCounts,
-          organizations: dbConnected ? (orgCount ?? 0) : null,
+          organizations: orgCount,
         },
       },
       migrations: {
         totalFiles: migrationFiles.length,
         files: migrationFiles,
         appliedVersions: null,
+        appliedCount: null,
         pendingFiles: null,
+        pendingCount: null,
         seedStatus: "unknown",
-        error: sanitized,
+        error: sanitizedRpcErr,
       },
       storage: {
+        status: storageStatus,
         connected: storageConnected,
+        bucketCount,
         buckets,
+        expectedBuckets: checkExpectedBuckets(
+          storageConnected ? buckets : null,
+        ),
         error: storageError,
       },
       securityInspection: {
         available: false,
-        organizationCount: dbConnected ? (orgCount ?? 0) : null,
-        publicTablesCount: 0,
-        tablesWithOrgIdCount: 0,
-        rlsEnabledCount: 0,
-        rlsDisabledTables: [],
-        missingTenantPolicyWarnings: [],
-        missingOrgIndexWarnings: [],
+        organizationCount: orgCount,
+        publicTablesCount: null,
+        tablesWithOrgIdCount: null,
+        rlsEnabledCount: null,
+        rlsCoveragePercent: null,
+        rlsDisabledTables: null,
+        missingTenantPolicyWarnings: null,
+        missingOrgIndexWarnings: null,
       },
     };
   }
@@ -408,15 +618,16 @@ export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapsho
     seedDemoAcademyPresent: boolean;
   };
 
-  const appliedSet = new Set(parsed.appliedMigrations ?? []);
+  const appliedVersions = parsed.appliedMigrations ?? [];
+  const appliedSet = new Set(appliedVersions);
   const pendingFiles = migrationFiles.filter((file) => {
     const versionPrefix = file.split("_")[0] ?? "";
     return !appliedSet.has(versionPrefix);
   });
 
-  const publicTables = (parsed.tables ?? []).filter(
-    (t) => t.schema === "public",
-  );
+  const schemas = parsed.schemas ?? [];
+  const allTables = parsed.tables ?? [];
+  const publicTables = allTables.filter((t) => t.schema === "public");
   const tablesWithOrgId = publicTables.filter((t) => t.hasOrgId);
   const rlsEnabledTables = publicTables.filter((t) => t.rlsEnabled);
   const rlsDisabledTables = publicTables
@@ -430,6 +641,18 @@ export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapsho
   const missingOrgIndexWarnings = tablesWithOrgId
     .filter((t) => !t.hasOrgIndex)
     .map((t) => t.name);
+
+  const rlsCoveragePercent =
+    publicTables.length > 0
+      ? Math.round((rlsEnabledTables.length / publicTables.length) * 100)
+      : null;
+
+  const overallStatus: DiagnosticServiceStatus =
+    storageStatus === "permission_denied" || authStatus === "permission_denied"
+      ? "permission_denied"
+      : storageConnected && authStatus === "connected"
+        ? "connected"
+        : "partially_configured";
 
   return {
     checkedAt,
@@ -450,17 +673,23 @@ export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapsho
     },
     supabase: {
       configured: true,
+      configSource: "local_env",
+      cliLinked,
+      overallStatus,
       databaseStatus: "connected",
       authStatus,
-      storageStatus: storageConnected ? "connected" : "error",
+      storageStatus,
       realtimeStatus,
       lastError: storageError,
     },
     database: {
       databaseName: parsed.databaseName,
       serverVersion: parsed.serverVersion,
-      schemas: parsed.schemas ?? [],
-      tables: parsed.tables ?? [],
+      schemaCount: schemas.length,
+      tableCount: allTables.length,
+      openApiPublicTableCount: publicTables.length,
+      schemas,
+      tables: allTables,
       views: parsed.views ?? [],
       functions: parsed.functions ?? [],
       metadataSource: "rpc",
@@ -472,14 +701,19 @@ export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapsho
     migrations: {
       totalFiles: migrationFiles.length,
       files: migrationFiles,
-      appliedVersions: parsed.appliedMigrations ?? [],
+      appliedVersions,
+      appliedCount: appliedVersions.length,
       pendingFiles,
+      pendingCount: pendingFiles.length,
       seedStatus: parsed.seedDemoAcademyPresent ? "seeded" : "not_seeded",
       error: null,
     },
     storage: {
+      status: storageStatus,
       connected: storageConnected,
+      bucketCount,
       buckets,
+      expectedBuckets: checkExpectedBuckets(storageConnected ? buckets : null),
       error: storageError,
     },
     securityInspection: {
@@ -488,6 +722,7 @@ export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapsho
       publicTablesCount: publicTables.length,
       tablesWithOrgIdCount: tablesWithOrgId.length,
       rlsEnabledCount: rlsEnabledTables.length,
+      rlsCoveragePercent,
       rlsDisabledTables,
       missingTenantPolicyWarnings,
       missingOrgIndexWarnings,

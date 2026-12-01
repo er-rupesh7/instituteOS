@@ -17,18 +17,37 @@ import {
   XCircle,
 } from "lucide-react";
 import type {
+  DiagnosticServiceStatus,
   DiagnosticTableInfo,
   LocalDiagnosticsSnapshot,
 } from "@/lib/diagnostics/collector";
+
+const STATUS_META: Record<
+  DiagnosticServiceStatus,
+  { label: string; style: "ok" | "warn" | "err" | "muted" }
+> = {
+  connected: { label: "Connected", style: "ok" },
+  not_configured: { label: "Not Configured", style: "warn" },
+  partially_configured: { label: "Partially Configured", style: "warn" },
+  disconnected: { label: "Disconnected", style: "err" },
+  permission_denied: { label: "Permission Denied", style: "err" },
+  unknown: { label: "Unknown", style: "muted" },
+};
+
+function fmtCount(value: number | null | undefined, unavailableLabel = "Unavailable"): string {
+  return typeof value === "number" ? String(value) : unavailableLabel;
+}
 
 function StatusPill({
   ok,
   label,
   warn = false,
+  muted = false,
 }: {
   ok: boolean;
   label: string;
   warn?: boolean;
+  muted?: boolean;
 }) {
   return (
     <span
@@ -37,18 +56,32 @@ function StatusPill({
           ? "border-emerald-200 bg-emerald-50 text-emerald-700"
           : warn
             ? "border-amber-200 bg-amber-50 text-amber-800"
-            : "border-red-200 bg-red-50 text-red-700"
+            : muted
+              ? "border-slate-600 bg-slate-800 text-slate-300"
+              : "border-red-200 bg-red-50 text-red-700"
       }`}
     >
       {ok ? (
         <CheckCircle2 className="h-3.5 w-3.5" />
-      ) : warn ? (
+      ) : warn || muted ? (
         <AlertTriangle className="h-3.5 w-3.5" />
       ) : (
         <XCircle className="h-3.5 w-3.5" />
       )}
       {label}
     </span>
+  );
+}
+
+function ServiceStatusBadge({ status }: { status: DiagnosticServiceStatus }) {
+  const meta = STATUS_META[status] ?? STATUS_META.unknown;
+  return (
+    <StatusPill
+      ok={meta.style === "ok"}
+      warn={meta.style === "warn"}
+      muted={meta.style === "muted"}
+      label={meta.label}
+    />
   );
 }
 
@@ -234,47 +267,69 @@ export function DiagnosticsDashboardClient({
           </section>
 
           <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-sm font-bold text-white">
-                <Database className="h-4 w-4 text-emerald-400" />
-                Supabase Connection Status
-              </h2>
-              <StatusPill
-                ok={snapshot.supabase.configured && snapshot.supabase.databaseStatus === "connected"}
-                warn={!snapshot.supabase.configured}
-                label={
-                  !snapshot.supabase.configured
-                    ? "Not Configured"
-                    : snapshot.supabase.databaseStatus === "connected"
-                      ? "Connected"
-                      : "Disconnected"
-                }
-              />
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-2 text-sm font-bold text-white">
+                  <Database className="h-4 w-4 text-emerald-400" />
+                  Supabase Connection Status
+                </h2>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  Source:{" "}
+                  <code>
+                    {snapshot.supabase.configSource === "local_env"
+                      ? ".env.local"
+                      : "unconfigured"}
+                  </code>{" "}
+                  • CLI Linked: <code>{snapshot.supabase.cliLinked ? "Yes" : "No"}</code>
+                </p>
+              </div>
+              <ServiceStatusBadge status={snapshot.supabase.overallStatus} />
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
               <div className="rounded-lg bg-slate-950/70 p-3">
-                <p className="text-slate-400">PostgreSQL</p>
+                <p className="text-slate-400">PostgreSQL / Schema</p>
                 <p className="mt-1 font-semibold text-white">
-                  {snapshot.supabase.databaseStatus}
+                  {STATUS_META[snapshot.supabase.databaseStatus]?.label ?? snapshot.supabase.databaseStatus}
                 </p>
               </div>
               <div className="rounded-lg bg-slate-950/70 p-3">
                 <p className="text-slate-400">Auth</p>
                 <p className="mt-1 font-semibold text-white">
-                  {snapshot.supabase.authStatus}
+                  {STATUS_META[snapshot.supabase.authStatus]?.label ?? snapshot.supabase.authStatus}
                 </p>
               </div>
               <div className="rounded-lg bg-slate-950/70 p-3">
                 <p className="text-slate-400">Storage</p>
                 <p className="mt-1 font-semibold text-white">
-                  {snapshot.supabase.storageStatus}
+                  {STATUS_META[snapshot.supabase.storageStatus]?.label ?? snapshot.supabase.storageStatus}
                 </p>
               </div>
               <div className="rounded-lg bg-slate-950/70 p-3">
                 <p className="text-slate-400">Realtime</p>
                 <p className="mt-1 font-semibold text-white">
-                  {snapshot.supabase.realtimeStatus}
+                  {STATUS_META[snapshot.supabase.realtimeStatus]?.label ?? snapshot.supabase.realtimeStatus}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+              <div className="rounded-lg bg-slate-950/70 p-2.5">
+                <p className="text-[11px] text-slate-400">Schemas Count</p>
+                <p className="mt-0.5 font-mono font-semibold text-white">
+                  {fmtCount(snapshot.database.schemaCount)}
+                </p>
+              </div>
+              <div className="rounded-lg bg-slate-950/70 p-2.5">
+                <p className="text-[11px] text-slate-400">Catalog Tables Count</p>
+                <p className="mt-0.5 font-mono font-semibold text-white">
+                  {fmtCount(snapshot.database.tableCount)}
+                </p>
+              </div>
+              <div className="rounded-lg bg-slate-950/70 p-2.5">
+                <p className="text-[11px] text-slate-400">Public OpenAPI Tables</p>
+                <p className="mt-0.5 font-mono font-semibold text-white">
+                  {fmtCount(snapshot.database.openApiPublicTableCount)}
                 </p>
               </div>
             </div>
@@ -518,19 +573,11 @@ export function DiagnosticsDashboardClient({
               </p>
               <p>
                 Applied in DB:{" "}
-                <strong>
-                  {snapshot.migrations.appliedVersions === null
-                    ? "Unavailable"
-                    : snapshot.migrations.appliedVersions.length}
-                </strong>
+                <strong>{fmtCount(snapshot.migrations.appliedCount)}</strong>
               </p>
               <p>
                 Pending migrations:{" "}
-                <strong>
-                  {snapshot.migrations.pendingFiles === null
-                    ? "Unknown"
-                    : snapshot.migrations.pendingFiles.length}
-                </strong>
+                <strong>{fmtCount(snapshot.migrations.pendingCount, "Unknown")}</strong>
               </p>
               <p>
                 Seed status (<code>demo-academy</code>):{" "}
@@ -567,32 +614,52 @@ export function DiagnosticsDashboardClient({
           </section>
 
           <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-white">
-              <HardDrive className="h-4 w-4 text-amber-400" />
-              Storage Buckets
-            </h2>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-sm font-bold text-white">
+                <HardDrive className="h-4 w-4 text-amber-400" />
+                Storage Buckets ({fmtCount(snapshot.storage.bucketCount)})
+              </h2>
+              <ServiceStatusBadge status={snapshot.storage.status} />
+            </div>
             {!snapshot.storage.connected ? (
               <p className="text-xs text-slate-400">
                 {snapshot.storage.error ?? "Storage unavailable."}
               </p>
-            ) : snapshot.storage.buckets.length === 0 ? (
-              <p className="text-xs text-slate-400">No buckets configured.</p>
             ) : (
-              <ul className="space-y-2 text-xs">
-                {snapshot.storage.buckets.map((b) => (
-                  <li
-                    key={b.id}
-                    className="flex items-center justify-between rounded bg-slate-950 px-3 py-2"
-                  >
-                    <span className="font-mono font-semibold">{b.name}</span>
-                    <StatusPill
-                      ok={!b.public}
-                      warn={b.public}
-                      label={b.public ? "Public" : "Private"}
-                    />
-                  </li>
-                ))}
-              </ul>
+              <div className="space-y-3">
+                {snapshot.storage.buckets.length === 0 ? (
+                  <p className="rounded bg-slate-950/70 p-2.5 text-xs text-amber-300">
+                    Storage connected: 0 buckets exist remotely. Expected 5 InstituteOS buckets.
+                  </p>
+                ) : null}
+                <ul className="space-y-1.5 text-xs">
+                  {snapshot.storage.expectedBuckets.map((exp) => (
+                    <li
+                      key={exp.name}
+                      className="flex items-center justify-between rounded bg-slate-950 px-3 py-2"
+                    >
+                      <div>
+                        <span className="font-mono font-semibold">{exp.name}</span>
+                        <span className="ml-2 text-[11px] text-slate-500">
+                          ({exp.expectedPublic ? "expected: public" : "expected: private"})
+                        </span>
+                      </div>
+                      {exp.exists === null ? (
+                        <StatusPill ok={false} muted label="Unknown" />
+                      ) : !exp.exists ? (
+                        <StatusPill ok={false} warn label="Missing" />
+                      ) : exp.actualPublic !== exp.expectedPublic ? (
+                        <StatusPill ok={false} label="Visibility Mismatch" />
+                      ) : (
+                        <StatusPill
+                          ok
+                          label={exp.actualPublic ? "Public OK" : "Private OK"}
+                        />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </section>
 
@@ -602,40 +669,61 @@ export function DiagnosticsDashboardClient({
               Tenant &amp; RLS Inspection
             </h2>
             {!snapshot.securityInspection.available ? (
-              <p className="text-xs text-slate-400">
-                Tenant security inspection awaits live database metadata.
-              </p>
+              <div className="space-y-1.5 text-xs text-slate-400">
+                <p>
+                  Organizations count:{" "}
+                  <strong>{fmtCount(snapshot.securityInspection.organizationCount)}</strong>
+                </p>
+                <p>
+                  RLS Coverage:{" "}
+                  <strong>
+                    {snapshot.securityInspection.rlsCoveragePercent === null
+                      ? "Unavailable"
+                      : `${snapshot.securityInspection.rlsCoveragePercent}%`}
+                  </strong>
+                </p>
+                <p className="pt-1 text-slate-500">
+                  Full tenant &amp; RLS inspection requires live catalog metadata (migration 0007).
+                </p>
+              </div>
             ) : (
               <div className="space-y-2 text-xs">
                 <p>
                   Organizations count:{" "}
-                  <strong>{snapshot.securityInspection.organizationCount}</strong>
+                  <strong>{fmtCount(snapshot.securityInspection.organizationCount)}</strong>
                 </p>
                 <p>
-                  Public tables: <strong>{snapshot.securityInspection.publicTablesCount}</strong>{" "}
+                  Public tables:{" "}
+                  <strong>{fmtCount(snapshot.securityInspection.publicTablesCount)}</strong>{" "}
                   • With <code>org_id</code>:{" "}
-                  <strong>{snapshot.securityInspection.tablesWithOrgIdCount}</strong>
+                  <strong>{fmtCount(snapshot.securityInspection.tablesWithOrgIdCount)}</strong>
                 </p>
                 <p>
                   RLS Enabled:{" "}
-                  <strong>{snapshot.securityInspection.rlsEnabledCount}</strong> •
-                  RLS Disabled:{" "}
-                  <strong>{snapshot.securityInspection.rlsDisabledTables.length}</strong>
+                  <strong>{fmtCount(snapshot.securityInspection.rlsEnabledCount)}</strong> •
+                  RLS Coverage:{" "}
+                  <strong>
+                    {snapshot.securityInspection.rlsCoveragePercent === null
+                      ? "Unavailable"
+                      : `${snapshot.securityInspection.rlsCoveragePercent}%`}
+                  </strong>{" "}
+                  • Disabled:{" "}
+                  <strong>{fmtCount(snapshot.securityInspection.rlsDisabledTables?.length)}</strong>
                 </p>
-                {snapshot.securityInspection.missingTenantPolicyWarnings.length > 0 ? (
+                {(snapshot.securityInspection.missingTenantPolicyWarnings?.length ?? 0) > 0 ? (
                   <div className="rounded border border-red-500/40 bg-red-950/40 p-2 text-red-200">
                     Missing tenant RLS/policies:{" "}
-                    {snapshot.securityInspection.missingTenantPolicyWarnings.join(", ")}
+                    {snapshot.securityInspection.missingTenantPolicyWarnings!.join(", ")}
                   </div>
                 ) : (
                   <p className="text-emerald-300">
                     All tenant-owned tables have RLS enabled &amp; policies present.
                   </p>
                 )}
-                {snapshot.securityInspection.missingOrgIndexWarnings.length > 0 ? (
+                {(snapshot.securityInspection.missingOrgIndexWarnings?.length ?? 0) > 0 ? (
                   <div className="rounded border border-amber-500/40 bg-amber-950/40 p-2 text-amber-200">
                     Missing <code>organization_id</code> index:{" "}
-                    {snapshot.securityInspection.missingOrgIndexWarnings.join(", ")}
+                    {snapshot.securityInspection.missingOrgIndexWarnings!.join(", ")}
                   </div>
                 ) : null}
               </div>

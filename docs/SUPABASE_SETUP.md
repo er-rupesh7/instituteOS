@@ -51,8 +51,11 @@ Apply the SQL migrations in exact numerical order via **Supabase CLI** or **Supa
 
 With Supabase CLI linked (`supabase link --project-ref YOUR_REF`):
 ```bash
+supabase db push --dry-run
 supabase db push
 ```
+
+> **Note (IPv6-Only Direct Host)**: Direct PostgreSQL connections on `db.<ref>.supabase.co:5432` resolve to IPv6 only. If your local network does not route IPv6 (`TCP_POSTGRES_ERR: timeout`), apply migrations via **Supabase Studio → SQL Editor** in exact `0001`–`0007` order, or pass your project's IPv4 Session Pooler URL to Supabase CLI. Full audit details live in [SUPABASE_LIVE_AUDIT.md](./SUPABASE_LIVE_AUDIT.md).
 
 ---
 
