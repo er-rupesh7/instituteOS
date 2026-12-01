@@ -51,6 +51,23 @@ export default function StaffLoginPage() {
       return;
     }
 
+    try {
+      const meRes = await fetch("/api/v1/auth/me");
+      if (meRes.ok) {
+        const meJson = (await meRes.json()) as {
+          success: boolean;
+          data?: { redirectPath?: string };
+        };
+        if (meJson.success && meJson.data?.redirectPath) {
+          router.push(meJson.data.redirectPath);
+          router.refresh();
+          return;
+        }
+      }
+    } catch {
+      // Fallback below
+    }
+
     router.push("/admin");
     router.refresh();
   }
@@ -59,7 +76,7 @@ export default function StaffLoginPage() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-3 py-8">
       <div className="mb-4 flex w-full max-w-md items-center justify-between">
         <Link href="/" className="text-sm font-semibold text-blue-700 hover:underline">
-          ← CoachHub
+          ← Institute Home
         </Link>
         <LocaleSwitcher />
       </div>
@@ -78,7 +95,7 @@ export default function StaffLoginPage() {
               <Input
                 type="email"
                 autoComplete="email"
-                placeholder="principal@academy.in"
+                placeholder="director@institute.in"
                 {...register("email")}
               />
               {errors.email ? (
@@ -113,11 +130,11 @@ export default function StaffLoginPage() {
             </Button>
 
             <div className="flex flex-wrap justify-between gap-2 pt-2 text-xs text-slate-600">
-              <Link href="/onboarding" className="font-medium text-blue-700 hover:underline">
-                Register new institute
+              <Link href="/login/otp?role=student" className="font-medium text-blue-700 hover:underline">
+                Student Login →
               </Link>
-              <Link href="/login/otp" className="font-medium text-slate-700 hover:underline">
-                Student / Parent OTP →
+              <Link href="/login/otp?role=parent" className="font-medium text-slate-700 hover:underline">
+                Parent Login →
               </Link>
             </div>
           </form>

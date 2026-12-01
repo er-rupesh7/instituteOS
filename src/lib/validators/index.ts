@@ -38,9 +38,12 @@ export const otpVerifySchema = z.object({
 });
 
 export const leadCreateSchema = z.object({
-  fullName: z.string().trim().min(2).max(120),
+  fullName: z.string().trim().min(2, "Enter student full name").max(120),
   phone: indianPhoneSchema,
   email: z.string().trim().email().optional().or(z.literal("")),
+  guardianName: z.string().trim().min(2, "Enter parent / guardian name").max(120),
+  guardianPhone: indianPhoneSchema.optional().or(z.literal("")),
+  interestedCourse: z.string().trim().min(2, "Select or enter course").max(120),
   targetExam: z.string().trim().min(2).max(80),
   currentClass: z.string().trim().min(1).max(40),
   source: z.string().trim().min(2).max(40).default("website"),
@@ -223,5 +226,88 @@ export const manualPaymentSubmitSchema = z
 export const manualPaymentVerifySchema = z.object({
   decision: z.enum(["approve", "reject"]),
   reason: z.string().trim().max(500).optional().or(z.literal("")),
+});
+
+export const cmsCourseSchema = z.object({
+  id: uuidSchema.optional(),
+  title: z.string().trim().min(2).max(140),
+  targetExam: z.string().trim().min(2).max(100),
+  eligibility: z.string().trim().max(200).default(""),
+  batchSchedule: z.string().trim().max(200).default(""),
+  feeSummary: z.string().trim().max(160).default(""),
+  displayOrder: z.number().int().min(0).default(0),
+  isPublished: z.boolean().default(false),
+});
+
+export const cmsFacultySchema = z.object({
+  id: uuidSchema.optional(),
+  fullName: z.string().trim().min(2).max(140),
+  designation: z.string().trim().min(2).max(120).default("Faculty"),
+  subjectSpecialty: z.string().trim().min(2).max(120),
+  qualification: z.string().trim().max(160).default(""),
+  experienceYears: z.number().int().min(0).max(60).default(0),
+  photoUrl: z.string().trim().max(600).optional().or(z.literal("")),
+  bio: z.string().trim().max(600).default(""),
+  displayOrder: z.number().int().min(0).default(0),
+  isPublished: z.boolean().default(false),
+});
+
+export const cmsTopperSchema = z
+  .object({
+    id: uuidSchema.optional(),
+    studentId: uuidSchema.optional(),
+    studentName: z.string().trim().min(2).max(140),
+    examName: z.string().trim().min(2).max(100),
+    rankOrScore: z.string().trim().min(1).max(100),
+    achievementYear: z.number().int().min(2000).max(2100).default(2026),
+    photoUrl: z.string().trim().max(600).optional().or(z.literal("")),
+    quote: z.string().trim().max(500).default(""),
+    publicationConsentGranted: z.boolean().default(false),
+    displayOrder: z.number().int().min(0).default(0),
+    isPublished: z.boolean().default(false),
+  })
+  .superRefine((val, ctx) => {
+    if (val.isPublished && !val.publicationConsentGranted) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["publicationConsentGranted"],
+        message:
+          "Explicit student/guardian publication permission is required before publishing results or photos",
+      });
+    }
+  });
+
+export const cmsTestimonialSchema = z
+  .object({
+    id: uuidSchema.optional(),
+    authorName: z.string().trim().min(2).max(120),
+    authorRole: z.enum(["student", "parent"]),
+    cohortLabel: z.string().trim().max(120).default(""),
+    quote: z.string().trim().min(5).max(800),
+    rating: z.number().int().min(1).max(5).default(5),
+    publicationConsentGranted: z.boolean().default(false),
+    isPublished: z.boolean().default(false),
+  })
+  .superRefine((val, ctx) => {
+    if (val.isPublished && !val.publicationConsentGranted) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["publicationConsentGranted"],
+        message:
+          "Explicit permission is required before publishing testimonials",
+      });
+    }
+  });
+
+export const cmsAnnouncementSchema = z.object({
+  id: uuidSchema.optional(),
+  title: z.string().trim().min(3).max(160),
+  summary: z.string().trim().max(600).default(""),
+  category: z
+    .enum(["admission", "scholarship", "upcoming_test", "general"])
+    .default("general"),
+  ctaLabel: z.string().trim().max(60).default(""),
+  ctaHref: z.string().trim().max(300).default(""),
+  isPublished: z.boolean().default(false),
 });
 

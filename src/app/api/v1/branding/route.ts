@@ -144,6 +144,7 @@ export async function PUT(request: NextRequest) {
       header_tagline: merged.headerTagline,
       website_title: merged.website.title,
       website_description: merged.website.description,
+      footer_text: merged.footerText,
       contact_email: merged.contact.email || null,
       contact_phone: merged.contact.phone || null,
       address: merged.contact.address || null,

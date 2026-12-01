@@ -20,10 +20,11 @@ export const SYSTEM_DEFAULT_BRANDING: InstituteBrandingConfig = {
   },
   headerTagline: "Multi-Tenant Operating System for Coaching Institutes",
   website: {
-    title: "CoachHub — Coaching Institute Platform",
+    title: "Apex Science Academy — Coaching Institute Platform",
     description:
-      "Enquiry to Top Ranks: Admissions, Consent, Online Tests, Scholarships, DPPs, Attendance & Fees.",
+      "Structured coaching with scholarship tests, experienced faculty, DPPs, attendance, and transparent parent reports.",
   },
+  footerText: "Dedicated to Academic Excellence.",
   contact: {
     email: "",
     phone: "",
@@ -144,6 +145,7 @@ export interface DbOrgBrandingRow {
   header_tagline: string;
   website_title: string;
   website_description: string;
+  footer_text?: string | null;
   contact_email: string | null;
   contact_phone: string | null;
   address: string | null;
@@ -176,6 +178,7 @@ export function mapDbBrandingToOverride(
       title: row.website_title || row.institute_name,
       description: row.website_description,
     },
+    footerText: row.footer_text || undefined,
     contact: {
       email: row.contact_email ?? "",
       phone: row.contact_phone ?? "",

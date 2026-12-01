@@ -22,6 +22,13 @@ type OtpVerInput = z.infer<typeof otpVerifySchema>;
 export default function OtpLoginPage() {
   const t = useTranslations("auth");
   const router = useRouter();
+  const [roleChoice, setRoleChoice] = useState<"student" | "parent">(() => {
+    if (typeof window !== "undefined") {
+      const p = new URLSearchParams(window.location.search).get("role");
+      if (p === "parent") return "parent";
+    }
+    return "student";
+  });
   const [step, setStep] = useState<"phone" | "verify">("phone");
   const [phone, setPhone] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -71,7 +78,25 @@ export default function OtpLoginPage() {
       return;
     }
 
-    router.push("/student");
+    // Resolve authoritative role from server before redirecting
+    try {
+      const meRes = await fetch("/api/v1/auth/me");
+      if (meRes.ok) {
+        const meJson = (await meRes.json()) as {
+          success: boolean;
+          data?: { redirectPath?: string };
+        };
+        if (meJson.success && meJson.data?.redirectPath) {
+          router.push(meJson.data.redirectPath);
+          router.refresh();
+          return;
+        }
+      }
+    } catch {
+      // Fallback to selected portal tab
+    }
+
+    router.push(roleChoice === "parent" ? "/parent" : "/student");
     router.refresh();
   }
 
@@ -79,14 +104,40 @@ export default function OtpLoginPage() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-3 py-8">
       <div className="mb-4 flex w-full max-w-md items-center justify-between">
         <Link href="/" className="text-sm font-semibold text-blue-700 hover:underline">
-          ← CoachHub
+          ← Institute Home
         </Link>
         <LocaleSwitcher />
       </div>
 
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle>{t("otpTitle")}</CardTitle>
+          <div className="mb-2 grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => setRoleChoice("student")}
+              className={`min-h-10 rounded-md text-xs font-semibold transition-colors ${
+                roleChoice === "student"
+                  ? "bg-white text-blue-700 shadow-xs"
+                  : "text-slate-600"
+              }`}
+            >
+              1. Student Login
+            </button>
+            <button
+              type="button"
+              onClick={() => setRoleChoice("parent")}
+              className={`min-h-10 rounded-md text-xs font-semibold transition-colors ${
+                roleChoice === "parent"
+                  ? "bg-white text-blue-700 shadow-xs"
+                  : "text-slate-600"
+              }`}
+            >
+              2. Parent Login
+            </button>
+          </div>
+          <CardTitle>
+            {roleChoice === "parent" ? "Parent Portal Sign In" : t("otpTitle")}
+          </CardTitle>
           <CardDescription>{t("otpSubtitle")}</CardDescription>
         </CardHeader>
         <CardContent>
@@ -121,6 +172,12 @@ export default function OtpLoginPage() {
               >
                 {t("sendOtp")}
               </Button>
+
+              <div className="pt-2 text-center text-xs text-slate-500">
+                <Link href="/login/staff" className="hover:text-slate-800 hover:underline">
+                  Institute Management / Teacher Login →
+                </Link>
+              </div>
             </form>
           ) : (
             <form onSubmit={verifyForm.handleSubmit(onVerifyOtp)} className="space-y-4">

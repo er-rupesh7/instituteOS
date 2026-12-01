@@ -1,6 +1,8 @@
 export const ORG_ROLES = [
   "owner",
+  "director",
   "admin",
+  "management",
   "teacher",
   "counsellor",
   "student",
@@ -13,7 +15,9 @@ export type PlatformRole = "super_admin" | OrgRole;
 
 export const STAFF_ROLES: readonly OrgRole[] = [
   "owner",
+  "director",
   "admin",
+  "management",
   "teacher",
   "counsellor",
 ];

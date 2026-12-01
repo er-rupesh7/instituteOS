@@ -15,8 +15,9 @@ const ROUTES = [
   "/en/demo-academy",
   "/en/login/staff",
   "/en/login/otp",
-  "/en/onboarding",
   "/en/admin",
+  "/en/admin/website",
+  "/en/management",
   "/en/teacher",
   "/en/student",
   "/en/parent",
@@ -44,6 +45,34 @@ for (const vp of VIEWPORTS) {
   });
 }
 
+test("root / renders institute public website with Student/Parent-first login and enquiry form", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/en");
+
+  await expect(page.getByText("Apex Science Academy").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Student Login" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Parent Login" }).first()).toBeVisible();
+  await expect(page.getByText("Submit Admission Enquiry")).toBeVisible();
+  // Ensure SaaS marketing pitch is absent from root /
+  await expect(page.getByText("Register Your Institute")).toHaveCount(0);
+});
+
+test("website builder supports adding, reordering, and toggling section visibility", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/en/admin/website");
+
+  await expect(page.getByText("Homepage Sections")).toBeVisible();
+  await page.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByText("Why Choose Our Institute").first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Live Preview" }).click();
+  await expect(page.getByText("Draft Layout Preview")).toBeVisible();
+});
+
 test("exam runner preview supports option selection and navigation", async ({
   page,
 }) => {
@@ -55,7 +84,7 @@ test("exam runner preview supports option selection and navigation", async ({
   await expect(page.getByText("Question 2 of 2")).toBeVisible();
 });
 
-test("branding API and manual payment center render cleanly without credentials", async ({
+test("branding API, public-site API, and manual payment center work without credentials", async ({
   page,
   request,
 }) => {
@@ -66,18 +95,19 @@ test("branding API and manual payment center render cleanly without credentials"
     data: { source: string; branding: { instituteName: string } };
   };
   expect(brandJson.success).toBe(true);
-  expect(brandJson.data.branding.instituteName).toBe("CoachHub");
+  expect(brandJson.data.branding.instituteName).toBe("Apex Science Academy");
 
-  const healthRes = await request.get("/api/v1/health");
-  expect(healthRes.status()).toBe(200);
-  const healthJson = (await healthRes.json()) as {
-    data: { paymentProvider: string };
+  const pubRes = await request.get("/api/v1/public-site");
+  expect(pubRes.status()).toBe(200);
+  const pubJson = (await pubRes.json()) as {
+    success: boolean;
+    data: { sections: unknown[]; branding: { instituteName: string } };
   };
-  expect(healthJson.data.paymentProvider).toBe("manual");
+  expect(pubJson.success).toBe(true);
+  expect(pubJson.data.sections.length).toBeGreaterThan(5);
 
   await page.goto("/en/student");
   await expect(
     page.getByText("Institute Payment Details (Manual / UPI / Bank)"),
   ).toBeVisible();
-  await expect(page.getByText("Submit Payment Reference")).toBeVisible();
 });

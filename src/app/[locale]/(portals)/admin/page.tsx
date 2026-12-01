@@ -2,6 +2,7 @@ import {
   Award,
   BookOpen,
   CreditCard,
+  Globe,
   LayoutDashboard,
   ShieldAlert,
   Users,
@@ -27,8 +28,9 @@ import { Link } from "@/i18n/navigation";
 
 const ADMIN_NAV = [
   { href: "/admin", label: "Overview", icon: <LayoutDashboard className="h-4 w-4" /> },
+  { href: "/admin/website", label: "Website Builder", icon: <Globe className="h-4 w-4" /> },
+  { href: "/management", label: "Management Desk", icon: <Users className="h-4 w-4" /> },
   { href: "/teacher", label: "Tests & Questions", icon: <BookOpen className="h-4 w-4" /> },
-  { href: "/admin#crm", label: "Leads CRM", icon: <Users className="h-4 w-4" /> },
   { href: "/admin#operations", label: "Payments & Branding", icon: <CreditCard className="h-4 w-4" /> },
   { href: "/admin#proctoring", label: "Proctoring Review", icon: <ShieldAlert className="h-4 w-4" /> },
   { href: "/admin#scholarships", label: "Scholarships", icon: <Award className="h-4 w-4" /> },
@@ -55,7 +57,7 @@ async function getAdminOverview() {
     .select("organization_id, role, organizations(name, slug)")
     .eq("user_id", user.id)
     .eq("status", "active")
-    .in("role", ["owner", "admin", "counsellor"])
+    .in("role", ["owner", "director", "admin", "counsellor"])
     .limit(1)
     .maybeSingle();
 

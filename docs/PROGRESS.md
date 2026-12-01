@@ -2,7 +2,7 @@
 
 ## Current Status
 - **Repository**: Connected to `https://github.com/er-rupesh7/instituteOS.git` (`main` branch).
-- **Direction Correction Completed (Audit & Architecture)**: Full audit of existing routes, APIs, migrations, RLS, auth, branding, payments, and responsive UI completed in `docs/PRODUCT_GAP_ANALYSIS.md`; `docs/ARCHITECTURE.md`, `docs/DATABASE_SCHEMA.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/DECISIONS.md` (ADR-009), and `docs/KNOWN_ISSUES.md` revised for the **Institute-First Operating Platform** direction. Awaiting next implementation instruction for Phase A.
+- **Latest Completed Phase**: **Phase 2 — Institute Public Website and Dynamic Page Builder** (Verified via Vitest + Playwright + TypeScript + ESLint + Next.js Build).
 - **Date**: 2026-12-01
 
 ---
@@ -10,42 +10,42 @@
 ## Feature & Verification Matrix (Honest Status)
 
 ### 1. Implemented and Tested (Verified via Vitest + Playwright + Build)
-- **Scoring, Leveling, Scholarships & Remedial Engines** (`src/lib/domain/*`):
-  - Unit tested (`scoring.test.ts`, `engines.test.ts`): single/multiple/numerical/integer scoring, deterministic seeded shuffle, cohort percentile, `A+`–`D` level bands, integrity-gated versioned scholarships, weak-topic detection.
-- **Manual Payment Provider & Invoice Ledger** (`src/lib/payments/*`, `src/lib/validators/index.ts`):
-  - Unit tested (`payments.test.ts`): `ManualPaymentProvider` always creates `pending_verification`, UTR required for UPI/bank transfers, partial payments, multiple installments, overpayments, waived invoices, non-admin verification denial, duplicate approval prevention.
-- **White-Label Branding System** (`config/institute.config.json`, `src/lib/branding/*`, `src/app/api/v1/branding/route.ts`):
-  - Unit + E2E tested (`branding.test.ts`, `responsive.spec.ts`): JSON schema validation, fallback on missing/invalid config, strict precedence (`System < institute.config.json < organization_branding`), cross-org isolation.
-- **RBAC, Super Admin Separation, Rate Limiting, Private Proof Path Guard & Env Validation** (`src/lib/auth/rbac.ts`, `tenant.ts`, `super-admin.ts`, `src/lib/env.ts`, `src/lib/security/rate-limit.ts`):
-  - Unit tested with mocked Supabase clients (`security.test.ts`): role permissions, `resolveSuperAdminContext` rejecting institute owners/admins, `resolveTenantContext` rejecting cross-org `x-organization-id`, private `payment-proofs` cross-tenant & other-student denial, `validateEnvironment()` placeholder/missing key detection, sliding-window rate limiter.
-- **Responsive Multilingual UI (`en`, `hi`, `mr`) & Exam Runner Preview**:
-  - Playwright verified (`e2e/responsive.spec.ts`): 7/7 tests passed across `360px`, `390px`, `768px`, `1024px`, `1366px` with HTTP 200 and zero horizontal overflow on all 13 routes, plus `/api/v1/branding`, `/api/v1/health`, and Manual Payment Center rendering.
+- **Institute Public Website (`/`, `/[orgSlug]`, `/api/v1/public-site`)**:
+  - Replaced SaaS marketing homepage with an actual institute website (`InstitutePublicSite.tsx`) rendering configurable sections, prioritized **Student Login** & **Parent Login**, smaller secondary **Management & Faculty Login**, and expanded **Admission Enquiry** (`PublicEnquiryForm.tsx` capturing student, guardian, course, class, and enquiry source).
+- **Dynamic Homepage Builder & Versioning (`src/lib/website/sections.ts`, `WebsiteBuilderClient.tsx`, `/admin/website`)**:
+  - Unit & E2E tested (`website.test.ts`, `responsive.spec.ts`): all 10 reusable section types (`hero`, `text_image`, `faculty_grid`, `course_cards`, `topper_grid`, `testimonials`, `announcement_banner`, `admission_cta`, `contact_section`, `gallery`), drag-and-drop & arrow reordering, show/hide toggles, live draft preview, draft/publish versioning, and cross-tenant edit denial.
+  - Enforces explicit `publicationConsentGranted` permission before publishing topper results/photos or testimonials (`cmsTopperSchema`, `cmsTestimonialSchema`, DB `CHECK`, and RLS).
+- **White-Label Branding System (`config/institute.config.json`, `src/lib/branding/*`)**:
+  - Unit & E2E tested (`branding.test.ts`, `responsive.spec.ts`): `SYSTEM_DEFAULT_BRANDING < config/institute.config.json < organization_branding (DB)`.
+- **Admission Enquiry CRM (`POST /api/v1/crm/leads`, `PATCH /api/v1/crm/leads`)**:
+  - Unit tested with mocked Supabase (`website.test.ts`): creates lead + `ENQ-...` tracking code + initial `lead_activities` entry + staff in-app `notifications`.
+- **Role-Aware Auth & `/management` Portal**:
+  - Consolidated `isSupabaseConfigured()` to `validateEnvironment()`, added `director` & `management` roles, `GET /api/v1/auth/me`, `/management` portal, and role-based post-login redirects in `/login/otp` and `/login/staff`.
+- **Existing Verified Foundations**:
+  - Scoring, leveling, scholarship, remedial engines (`scoring.test.ts`, `engines.test.ts`)
+  - Manual payment verification & invoice ledger (`payments.test.ts`, `ManualPaymentCenter`, `AdminOperationsClient`)
+  - RBAC, Super Admin separation, rate limiting, private proof path guard, env validation (`security.test.ts`).
+- **Playwright Responsive & E2E Suite (`e2e/responsive.spec.ts`)**:
+  - 9/9 tests passed (6.3s): HTTP 200 and zero horizontal overflow across `360px`, `390px`, `768px`, `1024px`, `1366px` on all 14 routes + root `/` institute homepage verification + Website Builder section add/preview + Exam Runner preview + `/api/v1/branding` & `/api/v1/public-site`.
 
 ### 2. Implemented (Code Complete) — Not Integration-Tested Against Live PostgreSQL
-- **Supabase SQL Migrations & RLS** (`supabase/migrations/202612010001..0005.sql` + `supabase/seed.sql`):
-  - Full schema, foreign keys, unique UTR partial index, RLS policies on all tenant-owned tables, `storage.objects` bucket policies (`payment-proofs`, `proctoring-snapshots`, `student-documents`, `branding-assets`).
-  - Pending live execution once Supabase credentials are added (`docs/SUPABASE_SETUP.md`).
-- **Database-Backed API Routes & Portal Workflows**:
-  - Manual payment submission (`POST /api/v1/payments/manual`), verification (`POST /api/v1/payments/[paymentId]/verify`), payment settings (`GET/PUT /api/v1/payments/settings`), signed proof URLs (`GET/POST /api/v1/payments/proof-upload-url`), student registration (`/api/v1/students`), invoices (`/api/v1/fees/invoices`), branding persistence (`PUT /api/v1/branding`), Super Admin control center (`/api/v1/super-admin/*`), onboarding, CRM leads, consent, questions, tests, attempts, proctoring, scholarships, batches, attendance, DPPs.
-  - Interactive UI clients wired to these endpoints: `ManualPaymentCenter`, `AdminOperationsClient`, `SuperAdminDashboardClient`, `PublicEnquiryForm`, `ExamRunnerClient`.
+- **Supabase SQL Migrations (`0001`–`0006`) & `seed.sql`**:
+  - Including `202612010006_institute_public_cms_and_hardening.sql` (`website_page_versions`, `public_courses`, `faculty_members`, `topper_achievements`, `testimonials`, `announcements`, `organizations_insert` tightened to `is_super_admin()`, `director`/`management` roles, and expanded `leads` columns).
+  - Pending live PostgreSQL execution once Supabase credentials are added (`docs/SUPABASE_SETUP.md`).
+- **Database-Backed Website & Portal Mutations**:
+  - `/api/v1/website/pages`, `/api/v1/website/items`, `/api/v1/website/upload-url`, `/api/v1/auth/me`, `/management`, `/admin/website` — ready for live DB once `.env.local` is populated.
 
 ### 3. Development-Mode / Unconfigured-Credential Behavior
-- When `.env.local` Supabase keys are absent or placeholders, `validateEnvironment()` detects missing keys cleanly:
-  - Public routes, branding config (`config/institute.config.json`), and `/api/v1/health` continue to function safely.
-  - Portal pages (`/admin`, `/student`, `/parent`, `/super-admin`) display explicit setup/configuration instructions instead of faking database operations.
-  - Database-mutating API routes return structured `503 SUPABASE_NOT_CONFIGURED` responses.
+- When Supabase credentials are missing/placeholders, `/` renders the deployment branding and default sections from `config/institute.config.json` with a clear setup notice, while `/api/v1/website/*` and `/api/v1/crm/leads` return `503 SUPABASE_NOT_CONFIGURED` instead of pretending writes succeeded.
 
-### 4. Not Implemented / Deferred
-- Online payment gateway integrations (Razorpay, Stripe, Cashfree) — intentionally deferred per Phase requirements.
-- Teacher Question Bank / Test Builder / DPP interactive browser forms (APIs exist; UI forms planned next).
-- Live SMS OTP delivery provider & automated email/WhatsApp dispatch workers.
-- Native Expo / React Native mobile app (API contracts ready).
+### 4. Next Recommended Phase (Waiting for Instruction)
+- **Phase 3**: Interactive `/teacher` portal (Question Bank, Test Builder, DPP Generator, Attendance, Remedial Mentor) and live `/student` + `/student/exam/[attemptId]` workflows.
 
 ---
 
 ## Latest Verification Run
 - `npm run typecheck`: Passed (0 errors)
 - `npm run lint`: Passed (0 errors, 0 warnings)
-- `npm run test`: Passed — 7 test files, 25 tests
-- `npm run build`: Passed — 26/26 routes compiled
-- `npm run test:e2e`: Passed — 7/7 Playwright tests (5.2s)
+- `npm run test`: Passed — 8 test files, 29 tests
+- `npm run build`: Passed — 31/31 routes compiled
+- `npm run test:e2e`: Passed — 9/9 Playwright tests (6.3s)

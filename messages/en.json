@@ -1,14 +1,14 @@
 {
   "brand": {
-    "name": "CoachHub",
-    "tagline": "Multi-Tenant Operating System for Coaching Institutes"
+    "name": "Apex Science Academy",
+    "tagline": "NEET • JEE • Foundation Coaching"
   },
   "nav": {
     "home": "Home",
-    "features": "Platform",
-    "staffLogin": "Staff Login",
-    "studentLogin": "Student / Parent OTP",
-    "registerInstitute": "Launch Your Institute",
+    "features": "Programs",
+    "staffLogin": "Management Login",
+    "studentLogin": "Student / Parent Login",
+    "registerInstitute": "Admission Enquiry",
     "dashboard": "Dashboard",
     "leads": "Leads CRM",
     "consent": "Guardian Consent",
@@ -24,41 +24,24 @@
     "website": "Website Builder",
     "signOut": "Sign Out"
   },
-  "landing": {
-    "badge": "Built for Coaching Academies • PWA Ready",
-    "title": "Run Your Entire Coaching Institute From Enquiry to Top Ranks",
-    "subtitle": "Multi-tenant SaaS unifying public microsites, admission CRM, guardian consent, proctored online tests, scholarships, batches, DPPs, attendance, fees, and parent reports.",
-    "ctaPrimary": "Register Your Institute",
-    "ctaSecondary": "Student / Parent Login",
-    "workflowTitle": "Complete 14-Stage Coaching Lifecycle",
-    "modulesTitle": "Core Platform Portals",
-    "portalAdmin": "Organization Admin",
-    "portalAdminDesc": "CRM pipeline, proctoring review, versioned scholarships, batches, and fee ledgers.",
-    "portalTeacher": "Teacher Workspace",
-    "portalTeacherDesc": "Question bank, test blueprints, DPP generator, attendance, and weak-topic mentoring.",
-    "portalStudent": "Student Portal",
-    "portalStudentDesc": "Server-timed exams, offline-resilient autosave, instant scorecards, and targeted DPPs.",
-    "portalParent": "Parent Portal",
-    "portalParentDesc": "Verified camera consent, attendance alerts, fee receipts, and child progress reports."
-  },
   "auth": {
-    "staffTitle": "Institute Staff Sign In",
-    "staffSubtitle": "For Owners, Admins, Teachers, and Counsellors",
-    "email": "Work Email",
+    "staffTitle": "Management & Faculty Sign In",
+    "staffSubtitle": "For Institute Director, Management Staff, and Teachers",
+    "email": "Institute Email",
     "password": "Password",
     "signIn": "Sign In",
-    "otpTitle": "Student & Parent Sign In",
+    "otpTitle": "Student Portal Sign In",
     "otpSubtitle": "Verify with your registered mobile number via OTP",
     "phone": "Mobile Number (+91...)",
     "sendOtp": "Send 6-Digit OTP",
     "otpCode": "Enter 6-Digit OTP",
     "verifyOtp": "Verify & Continue",
-    "onboardTitle": "Create Your Coaching Institute",
-    "onboardSubtitle": "Provision an isolated multi-tenant workspace in seconds",
-    "fullName": "Owner Full Name",
+    "onboardTitle": "Institute Provisioning",
+    "onboardSubtitle": "Internal workspace provisioning",
+    "fullName": "Director Full Name",
     "orgName": "Institute Name",
     "orgSlug": "Institute URL Slug",
-    "createWorkspace": "Create Institute Workspace"
+    "createWorkspace": "Create Institute"
   },
   "exam": {
     "title": "Online Assessment Runner",

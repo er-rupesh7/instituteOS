@@ -1,29 +1,30 @@
 {
-  "instituteName": "CoachHub",
-  "shortName": "CoachHub",
+  "instituteName": "Apex Science Academy",
+  "shortName": "Apex Academy",
   "logoPath": "/icon.svg",
   "faviconPath": "/icon.svg",
   "primaryColor": "#1d4ed8",
   "secondaryColor": "#0f172a",
   "theme": "light",
   "login": {
-    "title": "Institute Portal Sign In",
-    "subtitle": "Access your courses, online exams, attendance, and fee receipts"
+    "title": "Apex Science Academy Portal",
+    "subtitle": "Sign in as a Student, Parent, Teacher, or Institute Management member"
   },
-  "headerTagline": "Multi-Tenant Operating System for Coaching Institutes",
+  "headerTagline": "NEET • JEE • Foundation Coaching",
   "website": {
-    "title": "CoachHub — Coaching Institute Platform",
-    "description": "Enquiry to Top Ranks: Admissions, Guardian Consent, Online Tests, Scholarships, DPPs, Attendance & Fees."
+    "title": "Apex Science Academy — NEET, JEE & Foundation Coaching",
+    "description": "Structured classroom & online coaching with scholarship tests, experienced IIT/PhD faculty, daily practice problems, and parent progress tracking."
   },
+  "footerText": "Dedicated to conceptual clarity, disciplined mentorship, and transparent parent reporting.",
   "contact": {
-    "email": "admissions@coachhub.local",
-    "phone": "+910000000000",
-    "address": "Academic Campus, India"
+    "email": "admissions@apexacademy.local",
+    "phone": "+91 98000 00001",
+    "address": "FC Road, Shivajinagar, Pune, Maharashtra 411004"
   },
   "socialLinks": {
-    "website": "https://coachhub.local",
-    "youtube": "",
-    "instagram": ""
+    "website": "https://apexacademy.local",
+    "youtube": "https://youtube.com",
+    "instagram": "https://instagram.com"
   },
   "defaultLocale": "en",
   "availableLocales": ["en", "hi", "mr"],
@@ -34,7 +35,7 @@
     "headerText": "Official Student Performance & Attendance Report"
   },
   "notificationBranding": {
-    "senderName": "CoachHub Academic Office"
+    "senderName": "Apex Science Academy Academic Office"
   },
   "customDomain": ""
 }

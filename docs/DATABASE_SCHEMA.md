@@ -33,12 +33,13 @@
 
 ### Group C: Public Institute Website CMS, Leads CRM & Consent
 - `website_pages`: (`id`, `organization_id`, `slug`, `title`, `content_json`, `seo_json`, `is_published`, `updated_by`, `updated_at`, unique `(organization_id, slug)`)
-- `public_courses`: (`id`, `organization_id`, `title`, `target_exam`, `eligibility`, `batch_schedule`, `highlights_json`, `display_order`, `is_published`, `created_at`)
-- `faculty_members`: (`id`, `organization_id`, `full_name`, `designation`, `subject_specialty`, `qualification`, `experience_years`, `photo_url`, `bio`, `display_order`, `is_published`, `created_at`)
-- `topper_achievements`: (`id`, `organization_id`, `student_name`, `exam_name`, `rank_or_score`, `achievement_year`, `photo_url`, `quote`, `display_order`, `is_published`, `created_at`)
-- `testimonials`: (`id`, `organization_id`, `author_name`, `author_role` [`student|parent`], `cohort_label`, `quote`, `rating`, `is_published`, `created_at`)
-- `announcements`: (`id`, `organization_id`, `title`, `summary`, `category` [`scholarship|admission_test|batch_update|general`], `published_at`, `expires_at`, `is_published`, `created_at`)
-- `leads`: (`id`, `organization_id`, `branch_id`, `full_name`, `phone`, `email`, `target_exam`, `current_class`, `source`, `stage` [`new|contacted|test_scheduled|test_taken|offered|enrolled|lost`], `assigned_to`, `notes`, `converted_student_id`, `created_at`, `updated_at`)
+- `website_page_versions`: (`id`, `organization_id`, `page_id` -> `website_pages`, `version_number`, `status` [`draft|published|archived`], `sections_json`, `change_summary`, `created_by`, `published_by`, `published_at`, `created_at`, unique `(page_id, version_number)`)
+- `public_courses`: (`id`, `organization_id`, `title`, `target_exam`, `eligibility`, `batch_schedule`, `fee_summary`, `highlights_json`, `display_order`, `is_published`, `created_at`, `updated_at`)
+- `faculty_members`: (`id`, `organization_id`, `full_name`, `designation`, `subject_specialty`, `qualification`, `experience_years`, `photo_url`, `bio`, `display_order`, `is_published`, `created_at`, `updated_at`)
+- `topper_achievements`: (`id`, `organization_id`, `student_id`, `student_name`, `exam_name`, `rank_or_score`, `achievement_year`, `photo_url`, `quote`, `publication_consent_granted`, `consent_record_id`, `display_order`, `is_published`, `created_at`, `updated_at`) — `CHECK (NOT is_published OR publication_consent_granted = true)`
+- `testimonials`: (`id`, `organization_id`, `author_name`, `author_role` [`student|parent`], `cohort_label`, `quote`, `rating`, `publication_consent_granted`, `is_published`, `created_at`) — `CHECK (NOT is_published OR publication_consent_granted = true)`
+- `announcements`: (`id`, `organization_id`, `title`, `summary`, `category` [`admission|scholarship|upcoming_test|general`], `cta_label`, `cta_href`, `starts_at`, `expires_at`, `is_published`, `created_at`)
+- `leads`: (`id`, `organization_id`, `branch_id`, `full_name`, `phone`, `email`, `guardian_name`, `guardian_phone`, `interested_course`, `target_exam`, `current_class`, `source`, `stage` [`new|contacted|test_scheduled|test_taken|offered|enrolled|lost`], `tracking_code`, `assigned_to`, `notes`, `converted_student_id`, `created_at`, `updated_at`)
 - `lead_activities`: (`id`, `organization_id`, `lead_id`, `actor_id`, `activity_type`, `summary`, `next_follow_up_at`, `created_at`)
 - `students`: (`id`, `organization_id`, `user_id` null -> `profiles`, `branch_id`, `admission_no`, `full_name`, `phone`, `dob`, `is_minor`, `target_exam`, `current_level` [`A+|A|B|C|D`], `status` [`prospect|enrolled|inactive`], `created_at`, `updated_at`)
 - `guardians`: (`id`, `organization_id`, `user_id` null -> `profiles`, `full_name`, `phone`, `email`, `relationship`, `created_at`)

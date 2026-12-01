@@ -10,6 +10,7 @@ const publicEnvSchema = z.object({
 const serverEnvSchema = publicEnvSchema.extend({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20).optional(),
   INSTITUTE_CONFIG_PATH: z.string().default("config/institute.config.json"),
+  DEFAULT_INSTITUTE_SLUG: z.string().default("demo-academy"),
   PAYMENT_PROVIDER: z.enum(["manual"]).default("manual"),
 });
 
@@ -17,6 +18,7 @@ export interface EnvValidationResult {
   supabasePublicReady: boolean;
   supabaseServerReady: boolean;
   paymentProvider: "manual";
+  defaultInstituteSlug: string;
   missingKeys: string[];
 }
 
@@ -43,6 +45,7 @@ export function validateEnvironment(
     ),
     SUPABASE_SERVICE_ROLE_KEY: emptyToUndefined(env.SUPABASE_SERVICE_ROLE_KEY),
     INSTITUTE_CONFIG_PATH: emptyToUndefined(env.INSTITUTE_CONFIG_PATH),
+    DEFAULT_INSTITUTE_SLUG: emptyToUndefined(env.DEFAULT_INSTITUTE_SLUG),
     PAYMENT_PROVIDER: emptyToUndefined(env.PAYMENT_PROVIDER),
   };
 
@@ -74,6 +77,7 @@ export function validateEnvironment(
     supabasePublicReady,
     supabaseServerReady,
     paymentProvider: "manual",
+    defaultInstituteSlug: normalized.DEFAULT_INSTITUTE_SLUG ?? "demo-academy",
     missingKeys,
   };
 }

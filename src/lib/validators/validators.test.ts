@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  cmsTestimonialSchema,
+  cmsTopperSchema,
   consentGrantSchema,
   createQuestionSchema,
   leadCreateSchema,
@@ -54,8 +56,31 @@ describe("Shared Zod Validators", () => {
       leadCreateSchema.safeParse({
         fullName: "Riya Patil",
         phone: "+919820012345",
+        guardianName: "Suresh Patil",
+        interestedCourse: "Sankalp NEET",
         targetExam: "NEET UG",
         currentClass: "11",
+      }).success,
+    ).toBe(true);
+
+    // Toppers & testimonials cannot be published without explicit consent
+    expect(
+      cmsTopperSchema.safeParse({
+        studentName: "Aarav",
+        examName: "NEET",
+        rankOrScore: "690/720",
+        publicationConsentGranted: false,
+        isPublished: true,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      cmsTestimonialSchema.safeParse({
+        authorName: "Parent",
+        authorRole: "parent",
+        quote: "Great weekly reporting and mentoring.",
+        publicationConsentGranted: true,
+        isPublished: true,
       }).success,
     ).toBe(true);
 

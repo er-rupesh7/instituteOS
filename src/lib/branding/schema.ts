@@ -33,6 +33,11 @@ export const instituteBrandingSchema = z.object({
       description: z.string().trim().max(500).default(""),
     })
     .default({ title: "CoachHub", description: "" }),
+  footerText: z
+    .string()
+    .trim()
+    .max(300)
+    .default("Dedicated to Academic Excellence."),
   contact: z
     .object({
       email: z.string().trim().email().or(z.literal("")).default(""),

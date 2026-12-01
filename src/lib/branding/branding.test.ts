@@ -12,7 +12,7 @@ import { instituteBrandingSchema } from "./schema";
 describe("White-Label Branding Configuration & Precedence", () => {
   it("loads and validates the repository config/institute.config.json file", () => {
     const cfg = loadDeploymentBrandingConfig("config/institute.config.json");
-    expect(cfg.instituteName).toBe("CoachHub");
+    expect(cfg.instituteName).toBe("Apex Science Academy");
     expect(cfg.availableLocales).toEqual(["en", "hi", "mr"]);
   });
 
