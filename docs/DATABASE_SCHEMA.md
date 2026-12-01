@@ -19,11 +19,13 @@
 
 ### Group A: Platform & SaaS Billing
 - `platform_admins`: (`user_id` PK -> `auth.users`, `email`, `is_active`, `created_at`)
+- `platform_settings`: (`key` PK, `value_json`, `description`, `updated_by`, `updated_at`) — **Super Admin only RLS**
 - `saas_plans`: (`id`, `code` unique, `name`, `price_monthly_inr`, `price_yearly_inr`, `max_students`, `max_storage_gb`, `features_json`, `is_active`)
 - `saas_subscriptions`: (`id`, `organization_id` unique, `plan_id`, `status` [`trialing|active|past_due|canceled`], `current_period_start`, `current_period_end`, `gateway_subscription_id`, `created_at`)
 
-### Group B: Organizations, Branches & RBAC
+### Group B: Organizations, White-Label Branding, Branches & RBAC
 - `organizations`: (`id`, `name`, `slug` unique, `custom_domain` unique null, `logo_url`, `primary_color`, `default_locale` [`en|hi|mr`], `timezone`, `status` [`active|suspended`], `settings_json`, `created_at`, `updated_at`)
+- `organization_branding`: (`organization_id` PK -> `organizations`, `institute_name`, `short_name`, `logo_url`, `favicon_url`, `primary_color`, `secondary_color`, `theme_mode`, `login_title`, `login_subtitle`, `header_tagline`, `website_title`, `website_description`, `contact_email`, `contact_phone`, `address`, `social_links_json`, `default_locale`, `available_locales`, `receipt_footer_text`, `report_header_text`, `notification_sender_name`, `custom_domain` unique, `updated_by`, `updated_at`)
 - `branches`: (`id`, `organization_id`, `name`, `code`, `address`, `city`, `phone`, `is_default`, `created_at`)
 - `academic_sessions`: (`id`, `organization_id`, `name`, `starts_on`, `ends_on`, `is_current`, `created_at`)
 - `profiles`: (`id` PK -> `auth.users`, `full_name`, `phone`, `email`, `preferred_locale`, `avatar_url`, `created_at`, `updated_at`)
@@ -67,8 +69,45 @@
 - `attendance_records`: (`id`, `organization_id`, `session_id`, `student_id`, `status` [`present|absent|late|excused`], `remarks`, unique `(session_id, student_id)`)
 - `dpps`: (`id`, `organization_id`, `batch_id`, `topic_id`, `title`, `target_level`, `question_ids`, `due_date`, `created_by`, `created_at`)
 - `dpp_submissions`: (`id`, `organization_id`, `dpp_id`, `student_id`, `answers_json`, `score`, `max_score`, `submitted_at`, unique `(dpp_id, student_id)`)
+- `institute_payment_settings`: (`organization_id` PK -> `organizations`, `upi_id`, `account_holder_name`, `bank_account_number`, `ifsc_code`, `bank_name`, `upi_qr_storage_path`, `payment_instructions`, `accepted_methods`, `require_payment_proof`, `is_active`, `updated_by`, `updated_at`)
 - `fee_plans`: (`id`, `organization_id`, `name`, `course_name`, `total_amount_inr`, `installments_json`, `is_active`, `created_at`)
-- `fee_invoices`: (`id`, `organization_id`, `student_id`, `fee_plan_id`, `scholarship_award_id`, `gross_amount_inr`, `discount_amount_inr`, `net_amount_inr`, `paid_amount_inr`, `due_date`, `status` [`pending|partial|paid|overdue|waived`], `created_at`)
-- `fee_payments`: (`id`, `organization_id`, `invoice_id`, `student_id`, `amount_inr`, `payment_method` [`razorpay|upi|cash|bank_transfer`], `gateway_payment_id`, `gateway_event_id` unique null, `status` [`pending|captured|failed|refunded`], `verified_at`, `receipt_path`, `created_at`)
+- `fee_invoices`: (`id`, `organization_id`, `student_id`, `invoice_number`, `title`, `fee_plan_id`, `scholarship_award_id`, `gross_amount_inr`, `discount_amount_inr`, `net_amount_inr`, `paid_amount_inr`, `due_date`, `status` [`pending|partial|paid|overpaid|overdue|waived`], `created_at`)
+- `fee_payments`: (`id`, `organization_id`, `invoice_id`, `student_id`, `amount_inr`, `payment_method` [`upi|bank_transfer|cash|cheque|razorpay`], `provider_code` [`manual`], `utr_reference`, `payment_date`, `proof_storage_path`, `submitted_by`, `submitted_at`, `verified_by`, `verified_at`, `rejection_reason`, `notes`, `idempotency_key`, `gateway_payment_id`, `gateway_event_id` unique null, `status` [`pending_verification|received|rejected|pending|captured|failed|refunded`], `receipt_path`, `created_at`) — unique partial index on `(organization_id, lower(utr_reference))` prevents duplicate UTR submissions!
 - `notifications`: (`id`, `organization_id`, `recipient_user_id`, `channel` [`in_app|email|sms|whatsapp`], `template_code`, `title`, `body`, `payload_json`, `status` [`queued|sent|failed|read`], `read_at`, `created_at`)
 - `audit_logs`: (`id`, `organization_id`, `actor_user_id`, `actor_role`, `action`, `entity_type`, `entity_id`, `before_json`, `after_json`, `ip_address`, `created_at`)
+
+---
+
+## 3. Entity Relationship Diagram
+
+```mermaid
+erDiagram
+  organizations ||--o| organization_branding : has
+  organizations ||--o| institute_payment_settings : configures
+  organizations ||--o| saas_subscriptions : subscribes
+  saas_plans ||--o{ saas_subscriptions : defines
+  organizations ||--o{ organization_memberships : scopes
+  profiles ||--o{ organization_memberships : holds
+  organizations ||--o{ students : enrolls
+  students ||--o{ student_guardians : links
+  guardians ||--o{ student_guardians : supervises
+  students ||--o{ consent_records : requires
+  organizations ||--o{ questions : owns
+  questions ||--|| question_answer_keys : isolates
+  tests ||--o{ test_attempts : generates
+  students ||--o{ test_attempts : takes
+  test_attempts ||--o| attempt_results : scores
+  test_attempts ||--o| scholarship_awards : qualifies
+  students ||--o{ fee_invoices : owes
+  fee_invoices ||--o{ fee_payments : receives
+```
+
+## 4. Storage Buckets & RLS Policies
+
+| Bucket | Public | Path Format | Access Rules |
+|---|---|---|---|
+| `payment-proofs` | `false` | `<org_id>/<invoice_id>/<file>` | Org member upload; org `owner`/`admin` or original uploader read via short-lived signed URL |
+| `proctoring-snapshots` | `false` | `<org_id>/<attempt_id>/<file>` | Org student upload; org `owner`/`admin` read only |
+| `student-documents` | `false` | `<org_id>/<student_id>/<file>` | Org `owner`/`admin`/`counsellor` or uploader read |
+| `fee-receipts` | `false` | `<org_id>/<invoice_id>/<file>` | Server-generated receipts accessed via authorized signed URLs |
+| `branding-assets` | `true` | `<org_id>/<asset>` | Public read; org `owner`/`admin` write |

@@ -170,3 +170,58 @@ export const membershipAssignSchema = z.object({
   role: z.enum(ORG_ROLES),
   branchId: uuidSchema.optional(),
 });
+
+export const manualPaymentMethodEnum = z.enum([
+  "upi",
+  "bank_transfer",
+  "cash",
+  "cheque",
+]);
+
+export const institutePaymentSettingsSchema = z.object({
+  upiId: z.string().trim().max(120).optional().or(z.literal("")),
+  accountHolderName: z.string().trim().min(2).max(160),
+  bankAccountNumber: z.string().trim().max(40).optional().or(z.literal("")),
+  ifscCode: z
+    .string()
+    .trim()
+    .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Invalid IFSC format (e.g. HDFC0000123)")
+    .optional()
+    .or(z.literal("")),
+  bankName: z.string().trim().max(120).optional().or(z.literal("")),
+  upiQrStoragePath: z.string().trim().max(400).optional().or(z.literal("")),
+  paymentInstructions: z.string().trim().min(5).max(2000),
+  acceptedMethods: z.array(manualPaymentMethodEnum).min(1),
+  requirePaymentProof: z.boolean().default(false),
+  isActive: z.boolean().default(true),
+});
+
+export const manualPaymentSubmitSchema = z
+  .object({
+    invoiceId: uuidSchema,
+    amountInr: z.number().positive("Amount must be greater than zero").max(10_000_000),
+    paymentMethod: manualPaymentMethodEnum,
+    utrReference: z.string().trim().min(4).max(80).optional().or(z.literal("")),
+    paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD format"),
+    proofStoragePath: z.string().trim().max(400).optional().or(z.literal("")),
+    notes: z.string().trim().max(500).optional().or(z.literal("")),
+    idempotencyKey: z.string().trim().min(8).max(120).optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (
+      (val.paymentMethod === "upi" || val.paymentMethod === "bank_transfer") &&
+      (!val.utrReference || val.utrReference.trim().length < 4)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["utrReference"],
+        message: "UTR / transaction reference is required for UPI or bank transfers",
+      });
+    }
+  });
+
+export const manualPaymentVerifySchema = z.object({
+  decision: z.enum(["approve", "reject"]),
+  reason: z.string().trim().max(500).optional().or(z.literal("")),
+});
+

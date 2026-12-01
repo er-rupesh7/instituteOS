@@ -34,3 +34,24 @@
 - **Context**: Phase 1 launches as a responsive PWA, followed by Expo/React Native mobile apps.
 - **Decision**: Keep all domain mutations and mobile-consumable endpoints under `/api/v1/*` accepting both Next.js SSR cookies and Bearer Supabase JWTs, returning a uniform JSON envelope.
 - **Consequences**: Shared Zod validation and domain logic across Web and future mobile apps without rewriting backend workflows.
+
+## ADR-006: Manual Payment Verification Before Gateway Integration
+- **Date**: 2026-12-01
+- **Status**: Accepted
+- **Context**: Coaching institutes initially collect fees via direct UPI, NEFT/IMPS, cash, and cheques without paying gateway MDR or waiting for gateway KYC.
+- **Decision**: Implement `PaymentProvider` (`src/lib/payments/provider.ts`) with `ManualPaymentProvider` as the active provider. Student/parent submissions always enter `pending_verification`, never update invoice balances until an institute `owner` or `admin` explicitly approves them, and store proofs in private `payment-proofs` storage.
+- **Consequences**: Zero gateway dependency today, full prevention of fake "I paid" self-approvals, and clean pluggability for future gateway adapters.
+
+## ADR-007: Two-Tier White-Label Branding Precedence
+- **Date**: 2026-12-01
+- **Status**: Accepted
+- **Context**: CoachHub must serve both a multi-tenant SaaS platform and separately branded dedicated institute deployments without code changes.
+- **Decision**: Resolve branding with strict precedence `SYSTEM_DEFAULT_BRANDING < config/institute.config.json < organization_branding (DB)`.
+- **Consequences**: Dedicated deployments only need JSON + asset replacement, while SaaS tenants customize branding independently in the database.
+
+## ADR-008: Strict Super Admin Separation via `platform_admins`
+- **Date**: 2026-12-01
+- **Status**: Accepted
+- **Context**: An institute owner/admin must never gain access to other institutes' tenants, platform metrics, or SaaS billing controls.
+- **Decision**: Enforce Super Admin authorization exclusively via `public.platform_admins` (`resolveSuperAdminContext()` + `is_super_admin()` RLS), completely separate from `organization_memberships`.
+- **Consequences**: Compromise or privilege escalation within one tenant cannot leak platform-wide data.

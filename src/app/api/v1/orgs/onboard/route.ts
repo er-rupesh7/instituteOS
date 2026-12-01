@@ -144,6 +144,20 @@ export async function POST(request: NextRequest) {
     created_by: userId,
   });
 
+  await admin.from("organization_branding").insert({
+    organization_id: org.id,
+    institute_name: data.organizationName,
+    short_name: data.organizationName.slice(0, 24),
+    default_locale: data.defaultLocale,
+    updated_by: userId,
+  });
+
+  await admin.from("institute_payment_settings").insert({
+    organization_id: org.id,
+    account_holder_name: data.organizationName,
+    updated_by: userId,
+  });
+
   await recordAuditLog({
     organizationId: org.id,
     actorUserId: userId,

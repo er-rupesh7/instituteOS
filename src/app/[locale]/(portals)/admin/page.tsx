@@ -9,23 +9,35 @@ import {
 import { PortalShell } from "@/components/layouts/PortalShell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { isSupabaseConfigured } from "@/lib/supabase/browser";
+import { validateEnvironment } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import {
+  loadDeploymentBrandingConfig,
+  mapDbBrandingToOverride,
+  mergeBrandingConfig,
+  type DbOrgBrandingRow,
+} from "@/lib/branding/resolver";
+import {
+  AdminOperationsClient,
+  type AdminPendingPayment,
+  type AdminStudentItem,
+} from "@/components/modules/AdminOperationsClient";
 import { Link } from "@/i18n/navigation";
 
 const ADMIN_NAV = [
   { href: "/admin", label: "Overview", icon: <LayoutDashboard className="h-4 w-4" /> },
   { href: "/teacher", label: "Tests & Questions", icon: <BookOpen className="h-4 w-4" /> },
   { href: "/admin#crm", label: "Leads CRM", icon: <Users className="h-4 w-4" /> },
+  { href: "/admin#operations", label: "Payments & Branding", icon: <CreditCard className="h-4 w-4" /> },
   { href: "/admin#proctoring", label: "Proctoring Review", icon: <ShieldAlert className="h-4 w-4" /> },
   { href: "/admin#scholarships", label: "Scholarships", icon: <Award className="h-4 w-4" /> },
-  { href: "/admin#fees", label: "Fees & Invoices", icon: <CreditCard className="h-4 w-4" /> },
 ] as const;
 
 async function getAdminOverview() {
-  if (!isSupabaseConfigured()) {
-    return { mode: "unconfigured" as const };
+  const env = validateEnvironment();
+  if (!env.supabaseServerReady) {
+    return { mode: "unconfigured" as const, missingKeys: env.missingKeys };
   }
 
   const supabase = await createSupabaseServerClient();
@@ -57,41 +69,79 @@ async function getAdminOverview() {
     slug: string;
   } | null;
 
-  const [leadsRes, reviewRes, awardsRes, batchesRes] = await Promise.all([
-    admin
-      .from("leads")
-      .select("id, full_name, phone, target_exam, stage, created_at")
-      .eq("organization_id", orgId)
-      .order("created_at", { ascending: false })
-      .limit(10),
-    admin
-      .from("test_attempts")
-      .select("id, test_id, student_id, proctoring_status, integrity_risk_score")
-      .eq("organization_id", orgId)
-      .eq("proctoring_status", "pending_review")
-      .limit(10),
-    admin
-      .from("scholarship_awards")
-      .select("id, student_id, recommended_percent, policy_version, status")
-      .eq("organization_id", orgId)
-      .eq("status", "pending_approval")
-      .limit(10),
-    admin
-      .from("batches")
-      .select("id, name, course_name, target_level, capacity")
-      .eq("organization_id", orgId)
-      .limit(10),
-  ]);
+  const deployment = loadDeploymentBrandingConfig();
+
+  const [leadsRes, reviewRes, awardsRes, batchesRes, paymentsRes, studentsRes, brandingRes, paySettingsRes] =
+    await Promise.all([
+      admin
+        .from("leads")
+        .select("id, full_name, phone, target_exam, stage, created_at")
+        .eq("organization_id", orgId)
+        .order("created_at", { ascending: false })
+        .limit(10),
+      admin
+        .from("test_attempts")
+        .select("id, test_id, student_id, proctoring_status, integrity_risk_score")
+        .eq("organization_id", orgId)
+        .eq("proctoring_status", "pending_review")
+        .limit(10),
+      admin
+        .from("scholarship_awards")
+        .select("id, student_id, recommended_percent, policy_version, status")
+        .eq("organization_id", orgId)
+        .eq("status", "pending_approval")
+        .limit(10),
+      admin
+        .from("batches")
+        .select("id, name, course_name, target_level, capacity")
+        .eq("organization_id", orgId)
+        .limit(10),
+      admin
+        .from("fee_payments")
+        .select(
+          "id, invoice_id, amount_inr, payment_method, utr_reference, payment_date, proof_storage_path, status, students(full_name, admission_no)",
+        )
+        .eq("organization_id", orgId)
+        .order("submitted_at", { ascending: false })
+        .limit(25),
+      admin
+        .from("students")
+        .select("id, full_name, admission_no, phone, target_exam, status")
+        .eq("organization_id", orgId)
+        .order("created_at", { ascending: false })
+        .limit(50),
+      admin
+        .from("organization_branding")
+        .select("*")
+        .eq("organization_id", orgId)
+        .maybeSingle(),
+      admin
+        .from("institute_payment_settings")
+        .select("*")
+        .eq("organization_id", orgId)
+        .maybeSingle(),
+    ]);
+
+  const effectiveBranding = brandingRes.data
+    ? mergeBrandingConfig(
+        deployment,
+        mapDbBrandingToOverride(brandingRes.data as unknown as DbOrgBrandingRow),
+      )
+    : deployment;
 
   return {
     mode: "ready" as const,
-    orgName: orgInfo?.name ?? "Institute",
+    orgName: effectiveBranding.instituteName || orgInfo?.name || "Institute",
     orgSlug: orgInfo?.slug ?? "",
     role: membership.role,
     leads: leadsRes.data ?? [],
     pendingReviews: reviewRes.data ?? [],
     pendingAwards: awardsRes.data ?? [],
     batches: batchesRes.data ?? [],
+    payments: (paymentsRes.data ?? []) as unknown as AdminPendingPayment[],
+    students: (studentsRes.data ?? []) as AdminStudentItem[],
+    branding: effectiveBranding,
+    paymentSettings: paySettingsRes.data ?? null,
   };
 }
 
@@ -100,9 +150,7 @@ export default async function AdminDashboardPage() {
 
   return (
     <PortalShell
-      portalTitle={
-        state.mode === "ready" ? state.orgName : "CoachHub Admin"
-      }
+      portalTitle={state.mode === "ready" ? state.orgName : "CoachHub Admin"}
       portalSubtitle={
         state.mode === "ready" ? `Role: ${state.role}` : "Organization Operations"
       }
@@ -115,9 +163,9 @@ export default async function AdminDashboardPage() {
             <CardTitle>Admin Workspace Access</CardTitle>
             <CardDescription>
               {state.mode === "unconfigured"
-                ? "Connect Supabase in .env.local and run migrations in supabase/migrations/ to activate live institute data."
+                ? `Supabase is not configured yet (missing: ${state.missingKeys.join(", ")}). Follow docs/SUPABASE_SETUP.md to connect your project.`
                 : state.mode === "unauthenticated"
-                  ? "Sign in with your institute staff credentials to access CRM, proctoring review, scholarships, batches, and fees."
+                  ? "Sign in with your institute staff credentials to access CRM, manual payment verification, branding, batches, and scholarships."
                   : "Your account does not have an active owner, admin, or counsellor membership."}
             </CardDescription>
           </CardHeader>
@@ -147,6 +195,18 @@ export default async function AdminDashboardPage() {
             </Card>
             <Card>
               <CardHeader>
+                <CardDescription>Pending Payment Verifications</CardDescription>
+                <CardTitle className="text-2xl">
+                  {
+                    state.payments.filter(
+                      (p) => p.status === "pending_verification",
+                    ).length
+                  }
+                </CardTitle>
+              </CardHeader>
+            </Card>
+            <Card>
+              <CardHeader>
                 <CardDescription>Proctoring Queue</CardDescription>
                 <CardTitle className="text-2xl">
                   {state.pendingReviews.length}
@@ -155,19 +215,20 @@ export default async function AdminDashboardPage() {
             </Card>
             <Card>
               <CardHeader>
-                <CardDescription>Scholarship Approvals</CardDescription>
-                <CardTitle className="text-2xl">
-                  {state.pendingAwards.length}
-                </CardTitle>
-              </CardHeader>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardDescription>Active Batches</CardDescription>
-                <CardTitle className="text-2xl">{state.batches.length}</CardTitle>
+                <CardDescription>Admitted Students</CardDescription>
+                <CardTitle className="text-2xl">{state.students.length}</CardTitle>
               </CardHeader>
             </Card>
           </div>
+
+          <section id="operations">
+            <AdminOperationsClient
+              initialPayments={state.payments}
+              initialStudents={state.students}
+              initialBranding={state.branding}
+              initialPaymentSettings={state.paymentSettings}
+            />
+          </section>
 
           <section id="crm">
             <Card>

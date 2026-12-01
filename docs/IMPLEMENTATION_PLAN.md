@@ -54,8 +54,10 @@ CoachHub is built incrementally in vertical, verified milestones. Each milestone
   - DPP generator & student completion tracking.
   - Automated weak-topic detection & remedial plan builder (`src/lib/domain/remedial.ts`).
 
-## Milestone 7: Fees, Webhooks, Notifications & Super Admin SaaS
+## Milestone 7: Manual Payments, White-Label Branding & Super Admin Control Center
 - **Deliverables**:
-  - Fee plans, scholarship-adjusted invoices, Razorpay/payment webhook verification (HMAC + idempotency), and receipt generation.
-  - Multi-channel notification outbox.
-  - Super Admin tenant management & SaaS subscription enforcement.
+  - `PaymentProvider` abstraction with `ManualPaymentProvider` (`pending_verification` -> admin `received`/`rejected`), institute UPI/bank settings, private `payment-proofs` storage, duplicate UTR & idempotency guards, and partial/overpayment ledger calculations.
+  - White-label branding system (`config/institute.config.json` + `organization_branding` DB overrides with strict precedence).
+  - Strict Super Admin control center (`/super-admin` & `/api/v1/super-admin/*`) isolated via `platform_admins` for tenant lifecycle, SaaS plans, platform metrics, global settings, and audit logs.
+  - Credential-free Supabase setup documentation (`docs/SUPABASE_SETUP.md`, `docs/PAYMENT_WORKFLOW.md`, `docs/WHITE_LABEL_SETUP.md`).
+  - Future Milestone 8: Online payment gateway adapter (`PaymentProvider` implementation), notification dispatchers, and interactive Teacher CRUD forms.

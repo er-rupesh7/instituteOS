@@ -285,7 +285,7 @@ Every page must pass automated and visual checks across:
 3. **Minor Protection**: Guardian link (`student_guardians`), explicit consent records (`consent_records`) before camera proctoring or PII document storage, configurable data retention/purge window for proctoring photos.
 4. **Private Storage**: `proctoring-snapshots`, `student-documents`, `fee-receipts` buckets are `public = false`. Access only via short-lived (60s–300s) server-minted signed URLs after verifying org + role/ownership.
 5. **Input Validation & Rate Limiting**: Zod validation on every route; sliding-window rate limiter on OTP, login, public enquiry, answer autosave, and upload-url endpoints.
-6. **Payment Webhook Security**: Verify HMAC signatures (e.g., Razorpay/Stripe `X-Razorpay-Signature` with timing-safe comparison), enforce idempotency keys (`gateway_event_id`), and never trust client-submitted payment status.
+6. **Manual Payment Verification & Future Gateway Readiness**: All fee submissions enter via `PaymentProvider` (`ManualPaymentProvider` active) as `pending_verification`. Only org `owner`/`admin` can approve or reject with immutable audit logging; private payment proofs reside in `payment-proofs` behind short-lived signed URLs. Razorpay/Stripe/Cashfree gateway integration is intentionally deferred.
 7. **Audit Logging**: Immutable `audit_logs` table capturing actor, org, action, entity type/id, before/after diff, IP, and timestamp for role changes, scholarship overrides, proctoring reviews, fee adjustments, and consent events.
 
 ---
@@ -333,6 +333,12 @@ Error codes are structured (`UNAUTHORIZED`, `FORBIDDEN`, `TENANT_MISMATCH`, `VAL
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY` (server-only)
 - `DATABASE_URL` (server/migrations/tests only)
-- `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` (server-only)
+- `INSTITUTE_CONFIG_PATH` (default `config/institute.config.json`)
+- `PAYMENT_PROVIDER` (default `manual`; gateway adapters deferred)
 - `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` (optional distributed rate limit; in-memory fallback in dev)
 - `CRON_SECRET` (server-only)
+
+### 15.3 White-Label & Manual Payment References
+- White-label deployment & organization override rules: [WHITE_LABEL_SETUP.md](./WHITE_LABEL_SETUP.md)
+- Manual UPI/bank fee submission & verification lifecycle: [PAYMENT_WORKFLOW.md](./PAYMENT_WORKFLOW.md)
+- Credential-free Supabase connection & Studio guide: [SUPABASE_SETUP.md](./SUPABASE_SETUP.md)

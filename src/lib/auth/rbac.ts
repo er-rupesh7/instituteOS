@@ -19,19 +19,15 @@ export type Permission =
   | "dpp:manage"
   | "fees:manage"
   | "fees:pay"
+  | "payments:submit"
+  | "payments:verify"
+  | "payments:settings"
   | "remedial:manage"
   | "platform:manage";
 
 const ROLE_PERMISSIONS: Record<PlatformRole, readonly Permission[]> = {
   super_admin: [
     "platform:manage",
-    "org:manage",
-    "staff:manage",
-    "crm:read",
-    "consent:read",
-    "tests:read",
-    "proctoring:review",
-    "scholarship:approve",
   ],
   owner: [
     "org:manage",
@@ -50,6 +46,9 @@ const ROLE_PERMISSIONS: Record<PlatformRole, readonly Permission[]> = {
     "attendance:mark",
     "dpp:manage",
     "fees:manage",
+    "payments:submit",
+    "payments:verify",
+    "payments:settings",
     "remedial:manage",
   ],
   admin: [
@@ -69,6 +68,9 @@ const ROLE_PERMISSIONS: Record<PlatformRole, readonly Permission[]> = {
     "attendance:mark",
     "dpp:manage",
     "fees:manage",
+    "payments:submit",
+    "payments:verify",
+    "payments:settings",
     "remedial:manage",
   ],
   teacher: [
@@ -86,9 +88,10 @@ const ROLE_PERMISSIONS: Record<PlatformRole, readonly Permission[]> = {
     "consent:read",
     "consent:write",
     "tests:read",
+    "payments:submit",
   ],
-  student: ["tests:read", "attempt:take", "consent:read"],
-  parent: ["consent:read", "consent:write", "fees:pay"],
+  student: ["tests:read", "attempt:take", "consent:read", "fees:pay", "payments:submit"],
+  parent: ["consent:read", "consent:write", "fees:pay", "payments:submit"],
 };
 
 export function hasPermission(

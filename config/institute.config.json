@@ -1,0 +1,40 @@
+{
+  "instituteName": "CoachHub",
+  "shortName": "CoachHub",
+  "logoPath": "/icon.svg",
+  "faviconPath": "/icon.svg",
+  "primaryColor": "#1d4ed8",
+  "secondaryColor": "#0f172a",
+  "theme": "light",
+  "login": {
+    "title": "Institute Portal Sign In",
+    "subtitle": "Access your courses, online exams, attendance, and fee receipts"
+  },
+  "headerTagline": "Multi-Tenant Operating System for Coaching Institutes",
+  "website": {
+    "title": "CoachHub — Coaching Institute Platform",
+    "description": "Enquiry to Top Ranks: Admissions, Guardian Consent, Online Tests, Scholarships, DPPs, Attendance & Fees."
+  },
+  "contact": {
+    "email": "admissions@coachhub.local",
+    "phone": "+910000000000",
+    "address": "Academic Campus, India"
+  },
+  "socialLinks": {
+    "website": "https://coachhub.local",
+    "youtube": "",
+    "instagram": ""
+  },
+  "defaultLocale": "en",
+  "availableLocales": ["en", "hi", "mr"],
+  "receiptBranding": {
+    "footerText": "Computer-generated fee receipt. Valid only after institute verification."
+  },
+  "reportBranding": {
+    "headerText": "Official Student Performance & Attendance Report"
+  },
+  "notificationBranding": {
+    "senderName": "CoachHub Academic Office"
+  },
+  "customDomain": ""
+}

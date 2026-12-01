@@ -1,11 +1,13 @@
 import { apiSuccess } from "@/lib/utils/api";
-import { isSupabaseConfigured } from "@/lib/supabase/browser";
+import { validateEnvironment } from "@/lib/env";
 
 export async function GET() {
+  const env = validateEnvironment();
   return apiSuccess({
     service: "coachhub-api",
-    version: "1.0.0",
-    supabaseConfigured: isSupabaseConfigured(),
+    version: "1.1.0",
+    supabaseConfigured: env.supabaseServerReady,
+    paymentProvider: env.paymentProvider,
     locales: ["en", "hi", "mr"],
   });
 }

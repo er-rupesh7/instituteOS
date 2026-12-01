@@ -12,6 +12,8 @@ import { Link } from "@/i18n/navigation";
 import { LocaleSwitcher } from "@/components/layouts/LocaleSwitcher";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { loadDeploymentBrandingConfig } from "@/lib/branding/resolver";
+import { validateEnvironment } from "@/lib/env";
 
 const LIFECYCLE_STAGES = [
   "Enquiry",
@@ -32,16 +34,21 @@ const LIFECYCLE_STAGES = [
 
 export default function HomePage() {
   const t = useTranslations();
+  const branding = loadDeploymentBrandingConfig();
+  const envStatus = validateEnvironment();
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-6">
           <Link href="/" className="flex items-center gap-2 font-bold text-slate-900">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-700 text-white">
+            <span
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-white"
+              style={{ backgroundColor: branding.primaryColor }}
+            >
               <GraduationCap className="h-5 w-5" />
             </span>
-            <span className="text-base sm:text-lg">{t("brand.name")}</span>
+            <span className="text-base sm:text-lg">{branding.instituteName}</span>
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -63,6 +70,14 @@ export default function HomePage() {
       </header>
 
       <main className="mx-auto max-w-7xl space-y-12 px-3 py-8 sm:px-6 sm:py-12">
+        {!envStatus.supabaseServerReady ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            <strong>Development / Setup Mode:</strong> Supabase credentials are not configured yet (
+            <code>{envStatus.missingKeys.join(", ")}</code>). Follow{" "}
+            <code>docs/SUPABASE_SETUP.md</code> to connect your database.
+          </div>
+        ) : null}
+
         <section className="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm sm:p-10">
           <Badge className="mb-4">{t("landing.badge")}</Badge>
           <h1 className="max-w-3xl text-2xl font-bold tracking-tight text-slate-900 sm:text-4xl">

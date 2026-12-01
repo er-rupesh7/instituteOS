@@ -54,3 +54,30 @@ test("exam runner preview supports option selection and navigation", async ({
   await page.getByRole("button", { name: /Next/i }).click();
   await expect(page.getByText("Question 2 of 2")).toBeVisible();
 });
+
+test("branding API and manual payment center render cleanly without credentials", async ({
+  page,
+  request,
+}) => {
+  const brandRes = await request.get("/api/v1/branding");
+  expect(brandRes.status()).toBe(200);
+  const brandJson = (await brandRes.json()) as {
+    success: boolean;
+    data: { source: string; branding: { instituteName: string } };
+  };
+  expect(brandJson.success).toBe(true);
+  expect(brandJson.data.branding.instituteName).toBe("CoachHub");
+
+  const healthRes = await request.get("/api/v1/health");
+  expect(healthRes.status()).toBe(200);
+  const healthJson = (await healthRes.json()) as {
+    data: { paymentProvider: string };
+  };
+  expect(healthJson.data.paymentProvider).toBe("manual");
+
+  await page.goto("/en/student");
+  await expect(
+    page.getByText("Institute Payment Details (Manual / UPI / Bank)"),
+  ).toBeVisible();
+  await expect(page.getByText("Submit Payment Reference")).toBeVisible();
+});
