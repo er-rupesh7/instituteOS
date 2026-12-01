@@ -1,5 +1,6 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { NextRequest } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { resolveAuthenticatedUser } from "./session";
 import { AuthContextError } from "./tenant";
 
 export interface SuperAdminContext {
@@ -10,14 +11,12 @@ export interface SuperAdminContext {
 /**
  * Strictly verifies that the caller is an active platform Super Admin in
  * `platform_admins`. Institute owners/admins in `organization_memberships`
- * are NEVER granted access here.
+ * are NEVER granted access here. Supports both SSR cookies and Bearer JWTs.
  */
-export async function resolveSuperAdminContext(): Promise<SuperAdminContext> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
+export async function resolveSuperAdminContext(
+  request?: NextRequest | Request,
+): Promise<SuperAdminContext> {
+  const { user, error: userError } = await resolveAuthenticatedUser(request);
 
   if (userError || !user) {
     throw new AuthContextError("UNAUTHORIZED", "Authentication required", 401);

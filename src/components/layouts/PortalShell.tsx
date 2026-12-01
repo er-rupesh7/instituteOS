@@ -199,7 +199,7 @@ export function PortalShell({
 
         <nav
           aria-label="Mobile portal navigation"
-          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-slate-200 bg-white md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           {mobileTabs.map((item) => {
             const active = isNavItemActive(pathname, item.href);

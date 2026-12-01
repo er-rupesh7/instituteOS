@@ -269,11 +269,11 @@ Org-configurable rules (`level_policies` + `level_bands`) evaluate percentage or
 
 ---
 
-## 10. App and Web Integration (PWA → Expo/React Native)
+## 10. App and Web Integration (Web → Capacitor Android)
 
-- **API-First Contract**: All mutations and mobile-needed queries live under `/api/v1/*` returning deterministic JSON envelopes (`{ data, error, meta }`) validated by Zod.
-- **Auth Portability**: Supports cookie-based SSR sessions for Next.js web and `Authorization: Bearer <supabase_jwt>` for future Expo/React Native clients using the same Supabase Auth project.
-- **PWA Foundation**: Web app manifest, install prompt, responsive shell, and offline answer buffering in `localStorage`/IndexedDB.
+- **API-First Contract**: All mutations and mobile-consumable queries live under `/api/v1/*` returning deterministic JSON envelopes (`{ success, data, error, meta }`) validated by Zod, consumed through `src/lib/api/client.ts`.
+- **Auth Portability**: Dual-mode authentication via `src/lib/auth/session.ts` supports cookie-based SSR sessions for Next.js web and `Authorization: Bearer <supabase_jwt>` for hosted/remote Capacitor Android clients using the same Supabase Auth project.
+- **Native Capabilities Bridge & Safe Viewport**: `src/lib/native/capabilities.ts` provides a zero-dependency web/Capacitor adapter layer (`openExternalDocument`, `storageAdapter`, camera & notification capability probes), paired with `viewportFit: "cover"` and `interactiveWidget: "resizes-content"` for Android WebView ergonomics.
 
 ---
 

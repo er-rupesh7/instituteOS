@@ -2,7 +2,7 @@
 
 ## Current Status
 - **Repository**: Connected to `https://github.com/er-rupesh7/instituteOS.git` (`main` branch).
-- **Latest Completed Phase**: **Phase 3A — Live Supabase Readiness, Database Verification & Multi-Tenant Security Audit** (Verified via read-only Supabase probes, SQL migration audit, TypeScript, ESLint, Vitest, Next.js Build, Dev Diagnostics Smoke Check, and Playwright E2E).
+- **Latest Completed Phase**: **Cross-Platform Architecture Audit & Capacitor Android Preparation** (Verified via TypeScript, ESLint, Vitest, Next.js Build, and Playwright E2E).
 - **Date**: 2026-12-01
 
 ---
@@ -29,15 +29,23 @@
   - Consolidated `0001`–`0007` + `0008` RLS & storage hardening into a single SQL Editor-compatible transactional script (`BEGIN; ... COMMIT;`) with 53 deduplicated tables, 53 RLS-enabled tables, separated Super Admin control, strict `director` vs `management` RBAC separation, `student-documents` upload/read policies, `get_schema_diagnostics()` RPC, non-CLI setup manifest (`platform_settings.database_setup_manifest`), optional demo-data separation (`supabase/seed.sql`), and trailing catalog verification queries.
   - Updated `src/lib/diagnostics/collector.ts` & `src/components/diagnostics/DiagnosticsDashboardClient.tsx` to surface `setupMethod: "consolidated_one_click_setup"` honestly without faking CLI migration tracking.
 
-### 2. Next Recommended Steps (Before Director Control Center / Phase 3)
+### 2. Cross-Platform Architecture Audit & Capacitor Readiness (`docs/CROSS_PLATFORM_AUDIT.md`)
+- Audited all portals, `/api/v1/*` routes (`0` Server Actions), multi-tenant auth, RLS, WebView/browser dependencies, and Next.js 15 Capacitor compatibility; produced a full feature-by-feature status matrix and Hosted HTTPS App Shell strategy (`ADR-010`).
+- **Minimal Preparation Changes Implemented**:
+  - `src/lib/auth/session.ts` wired into `tenant.ts`, `super-admin.ts`, `/api/v1/auth/me`, and `/api/v1/super-admin/*` to accept **both** SSR cookies and `Authorization: Bearer <supabase_jwt>` + `?orgSlug` / `x-organization-id`.
+  - `src/lib/api/client.ts` (`resolveApiUrl`, `apiRequest`) centralized API communication (`NEXT_PUBLIC_API_BASE_URL` + Bearer header attachment + normalized error handling).
+  - `src/lib/native/capabilities.ts` abstracted `detectRuntimePlatform()`, `openExternalDocument()`, `storageAdapter`, camera & notification probes cleanly with zero Capacitor package lock-in yet.
+  - Added Android WebView `Viewport` (`viewportFit: "cover"`, `interactiveWidget: "resizes-content"`), `touch-action: manipulation`, and `pb-[env(safe-area-inset-bottom)]` on mobile bottom navigation (`PortalShell.tsx`).
+
+### 3. Next Recommended Steps (Before Director Control Center / Phase 3)
 1. Paste and run `supabase/ONE_CLICK_SETUP.sql` in **Supabase Dashboard → SQL Editor** and verify the trailing result table (`matched_tables_created = 53`, `matched_tables_with_rls = 53`, `valid_storage_buckets_present = 5`, `diagnostics_rpc_verified = true`), then verify at `/__local/diagnostics`.
-2. Begin **Phase 3 (Teacher, Student & Director Control Center Portals)**.
+2. Begin **Phase 3 (Director Control Center, Teacher Portal & Student Exam Hydration)**.
 
 ---
 
 ## Latest Verification Run
 - `npm run typecheck`: Passed (`0` errors)
 - `npm run lint`: Passed (`0` errors, `0` warnings)
-- `npm run test`: Passed — **9 test files, 39 tests** (including full static parity, RBAC separation, storage policy, and SQL Editor compatibility validation of `supabase/ONE_CLICK_SETUP.sql`)
+- `npm run test`: Passed — **10 test files, 44 tests** (`src/lib/api/cross-platform.test.ts` adds 5 tests for Bearer JWT auth, `auth/me` multi-tenant resolution, `apiRequest`, and native capability fallback)
 - `npm run build`: Passed cleanly (`/__local/diagnostics` & `/api/__local/diagnostics` built, gated to `404` in production)
-- `npm run test:e2e`: Passed — **10/10 Playwright tests** (`22.4s`)
+- `npm run test:e2e`: Passed — **10/10 Playwright tests** (`27.8s`) across `360px`–`1366px` viewports

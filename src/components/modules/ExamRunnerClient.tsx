@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { AlertTriangle, Clock, ShieldCheck, Wifi, WifiOff } from "lucide-react";
 import { useExamRunnerStore } from "@/lib/stores/examRunnerStore";
+import { apiRequest } from "@/lib/api/client";
+import { storageAdapter } from "@/lib/native/capabilities";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -61,23 +63,23 @@ export function ExamRunnerClient({
   const [submittedMessage, setSubmittedMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    const storedRaw =
-      typeof window !== "undefined"
-        ? window.localStorage.getItem(`coachhub_attempt_${attemptId}`)
-        : null;
-    const restored = storedRaw
-      ? (JSON.parse(storedRaw) as Record<string, never>)
-      : {};
+    const storedRaw = storageAdapter.getItem(`coachhub_attempt_${attemptId}`);
+    let restored: Record<string, never> = {};
+    if (storedRaw) {
+      try {
+        restored = JSON.parse(storedRaw) as Record<string, never>;
+      } catch {
+        restored = {};
+      }
+    }
     initAttempt(attemptId, restored);
   }, [attemptId, initAttempt]);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(
-        `coachhub_attempt_${attemptId}`,
-        JSON.stringify(answers),
-      );
-    }
+    storageAdapter.setItem(
+      `coachhub_attempt_${attemptId}`,
+      JSON.stringify(answers),
+    );
   }, [attemptId, answers]);
 
   useEffect(() => {
@@ -98,26 +100,21 @@ export function ExamRunnerClient({
       if (dirtyEntries.length === 0) return;
 
       setSyncStatus("saving");
-      try {
-        const res = await fetch(`/api/v1/attempts/${attemptId}/answers`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            answers: dirtyEntries.map(([questionId, state]) => ({
-              questionId,
-              selectedAnswer: state.selectedAnswer,
-              isMarkedForReview: state.isMarkedForReview,
-              timeSpentSec: state.timeSpentSec,
-              clientSequence: state.clientSequence,
-            })),
-          }),
-        });
-        if (res.ok) {
-          markSynced(dirtyEntries.map(([id]) => id));
-        } else {
-          setSyncStatus("offline");
-        }
-      } catch {
+      const res = await apiRequest(`/api/v1/attempts/${attemptId}/answers`, {
+        method: "PUT",
+        body: {
+          answers: dirtyEntries.map(([questionId, state]) => ({
+            questionId,
+            selectedAnswer: state.selectedAnswer,
+            isMarkedForReview: state.isMarkedForReview,
+            timeSpentSec: state.timeSpentSec,
+            clientSequence: state.clientSequence,
+          })),
+        },
+      });
+      if (res.ok) {
+        markSynced(dirtyEntries.map(([id]) => id));
+      } else {
         setSyncStatus("offline");
       }
     }, 5000);
@@ -130,16 +127,15 @@ export function ExamRunnerClient({
     if (!proctoringEnabled || isPreview) return;
     const onVisibilityChange = () => {
       if (document.hidden) {
-        void fetch("/api/v1/proctoring/events", {
+        void apiRequest("/api/v1/proctoring/events", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          body: {
             attemptId,
             eventType: "tab_switch",
             severity: 2,
             metadata: { at: new Date().toISOString() },
-          }),
-        }).catch(() => undefined);
+          },
+        });
       }
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -163,21 +159,18 @@ export function ExamRunnerClient({
       return;
     }
 
-    const res = await fetch(`/api/v1/attempts/${attemptId}/submit`, {
+    const res = await apiRequest<{
+      result?: { total_marks: number; max_marks: number; percentage: number };
+    }>(`/api/v1/attempts/${attemptId}/submit`, {
       method: "POST",
     });
-    const json = (await res.json()) as {
-      success: boolean;
-      data?: { result?: { total_marks: number; max_marks: number; percentage: number } };
-      error?: { message: string };
-    };
 
-    if (res.ok && json.success) {
+    if (res.ok && res.data) {
       setSubmittedMessage(
-        `Submitted! Server Score: ${json.data?.result?.total_marks ?? 0}/${json.data?.result?.max_marks ?? 0} (${json.data?.result?.percentage ?? 0}%)`,
+        `Submitted! Server Score: ${res.data.result?.total_marks ?? 0}/${res.data.result?.max_marks ?? 0} (${res.data.result?.percentage ?? 0}%)`,
       );
     } else {
-      setSubmittedMessage(json.error?.message ?? "Submission failed");
+      setSubmittedMessage(res.error?.message ?? "Submission failed");
     }
   }
 

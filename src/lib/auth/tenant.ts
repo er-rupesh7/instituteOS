@@ -1,8 +1,8 @@
 import type { NextRequest } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { OrgRole } from "@/types/domain";
 import { hasPermission, type Permission } from "./rbac";
+import { resolveAuthenticatedUser } from "./session";
 
 export interface AuthenticatedTenantContext {
   userId: string;
@@ -32,11 +32,7 @@ export async function resolveTenantContext(
   request?: NextRequest,
   requiredPermission?: Permission,
 ): Promise<AuthenticatedTenantContext> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
+  const { user, error: userError } = await resolveAuthenticatedUser(request);
 
   if (userError || !user) {
     throw new AuthContextError("UNAUTHORIZED", "Authentication required", 401);

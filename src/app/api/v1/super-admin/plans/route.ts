@@ -23,7 +23,7 @@ const upsertPlanSchema = z.object({
   isActive: z.boolean().default(true),
 });
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const env = validateEnvironment();
   if (!env.supabaseServerReady) {
     return apiError(
@@ -34,7 +34,7 @@ export async function GET() {
   }
 
   try {
-    await resolveSuperAdminContext();
+    await resolveSuperAdminContext(request);
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin
       .from("saas_plans")
@@ -65,7 +65,7 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
-    const sa = await resolveSuperAdminContext();
+    const sa = await resolveSuperAdminContext(request);
     const body = await request.json().catch(() => null);
     const parsed = upsertPlanSchema.safeParse(body);
 

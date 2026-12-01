@@ -28,12 +28,12 @@
 - **Decision**: Use `next-intl` with `[locale]` segment (`en` default, `hi`, `mr`) and modular JSON translation dictionaries (`messages/en.json`, `messages/hi.json`, `messages/mr.json`).
 - **Consequences**: Clean SSR localization, SEO-friendly public microsites, and easy addition of future regional languages.
 
-## ADR-005: API-First `/api/v1/*` Surface for Future Expo / React Native App
-- **Date**: 2026-12-01
+## ADR-005: API-First `/api/v1/*` Surface for Web & Future Capacitor Android App
+- **Date**: 2026-12-01 (Updated for Capacitor Android alignment)
 - **Status**: Accepted
-- **Context**: Phase 1 launches as a responsive PWA, followed by Expo/React Native mobile apps.
-- **Decision**: Keep all domain mutations and mobile-consumable endpoints under `/api/v1/*` accepting both Next.js SSR cookies and Bearer Supabase JWTs, returning a uniform JSON envelope.
-- **Consequences**: Shared Zod validation and domain logic across Web and future mobile apps without rewriting backend workflows.
+- **Context**: InstituteOS launches as a responsive Next.js 15 web application, followed by a native-bridged Android application built with Capacitor sharing the exact same backend, auth, tenant isolation, and domain logic.
+- **Decision**: Keep all domain mutations and client-consumable endpoints under `/api/v1/*` with zero `"use server"` actions, accepting both Next.js SSR cookies and `Authorization: Bearer <supabase_jwt>` (`src/lib/auth/session.ts`), returning a uniform `{ success, data, error, meta }` JSON envelope consumed via `src/lib/api/client.ts`.
+- **Consequences**: Shared Zod validation, RBAC, and business workflows across Web and Capacitor Android without duplicating backend APIs.
 
 ## ADR-006: Manual Payment Verification Before Gateway Integration
 - **Date**: 2026-12-01
@@ -62,3 +62,10 @@
 - **Context**: The root website `/` and public auth flows were initially framed as a SaaS product-selling pitch ("Register Your Institute", portal directory cards). The immediate product goal is operating an actual coaching institute end to end while preserving multi-tenant database isolation for future institutes.
 - **Decision**: Reassign `/` to represent the configured active coaching institute's full public website, prioritize Student and Parent logins with Management/Staff login as a smaller secondary entry, add the `/management` portal, and defer any SaaS marketing website to a separate later phase.
 - **Consequences**: Immediate utility for the flagship coaching academy without sacrificing multi-tenant RLS, white-labeling, or Super Admin governance.
+
+## ADR-010: Hosted HTTPS App Shell + Native Bridge Strategy for Capacitor Android
+- **Date**: 2026-12-01
+- **Status**: Accepted
+- **Context**: All InstituteOS portals use Next.js 15 Server Components, `next-intl` SSR routing, and 26 server-side `/api/v1/*` handlers requiring `SUPABASE_SERVICE_ROLE_KEY`. Static `output: "export"` cannot run SSR pages or API routes.
+- **Decision**: Package the future Capacitor Android app as a production HTTPS Hosted App Shell (`capacitor.config.ts` targeting the deployed HTTPS origin + local offline fallback screen) rather than a localhost dev live-reload URL or a forked static frontend, while preparing `src/lib/auth/session.ts` (Bearer JWT), `src/lib/api/client.ts`, and `src/lib/native/capabilities.ts` cleanly inside the repository.
+- **Consequences**: Preserves SSR portals, same-origin security, instant UI updates, and native Capacitor plugin access without duplicating the Next.js codebase.

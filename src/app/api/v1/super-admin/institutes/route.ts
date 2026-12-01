@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const sa = await resolveSuperAdminContext();
+    const sa = await resolveSuperAdminContext(request);
     const body = await request.json().catch(() => null);
     const parsed = createInstituteSchema.safeParse(body);
     if (!parsed.success) {
@@ -155,7 +155,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    const sa = await resolveSuperAdminContext();
+    const sa = await resolveSuperAdminContext(request);
     const body = await request.json().catch(() => null);
     const parsed = patchInstituteSchema.safeParse(body);
 

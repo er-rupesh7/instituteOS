@@ -1,10 +1,11 @@
+import type { NextRequest } from "next/server";
 import { apiError, apiSuccess } from "@/lib/utils/api";
 import { AuthContextError } from "@/lib/auth/tenant";
 import { resolveSuperAdminContext } from "@/lib/auth/super-admin";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { validateEnvironment } from "@/lib/env";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const env = validateEnvironment();
   if (!env.supabaseServerReady) {
     return apiError(
@@ -15,7 +16,7 @@ export async function GET() {
   }
 
   try {
-    await resolveSuperAdminContext();
+    await resolveSuperAdminContext(request);
     const admin = createSupabaseAdminClient();
 
     const [

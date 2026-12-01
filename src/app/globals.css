@@ -31,4 +31,6 @@ body {
     Roboto,
     sans-serif;
   overflow-x: hidden;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }

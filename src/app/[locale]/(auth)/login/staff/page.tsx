@@ -10,6 +10,7 @@ import {
   createSupabaseBrowserClient,
   isSupabaseConfigured,
 } from "@/lib/supabase/browser";
+import { apiRequest } from "@/lib/api/client";
 import { Link, useRouter } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,21 +52,13 @@ export default function StaffLoginPage() {
       return;
     }
 
-    try {
-      const meRes = await fetch("/api/v1/auth/me");
-      if (meRes.ok) {
-        const meJson = (await meRes.json()) as {
-          success: boolean;
-          data?: { redirectPath?: string };
-        };
-        if (meJson.success && meJson.data?.redirectPath) {
-          router.push(meJson.data.redirectPath);
-          router.refresh();
-          return;
-        }
-      }
-    } catch {
-      // Fallback below
+    const meRes = await apiRequest<{ redirectPath?: string }>("/api/v1/auth/me", {
+      includeBearerToken: true,
+    });
+    if (meRes.ok && meRes.data?.redirectPath) {
+      router.push(meRes.data.redirectPath);
+      router.refresh();
+      return;
     }
 
     router.push("/admin");

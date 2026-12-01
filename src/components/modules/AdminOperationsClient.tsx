@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Check, Eye, Globe, X } from "lucide-react";
 import { Link } from "@/i18n/navigation";
+import { apiRequest } from "@/lib/api/client";
+import { openExternalDocument } from "@/lib/native/capabilities";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -138,20 +140,15 @@ export function AdminOperationsClient({
   async function viewProof(path: string) {
     setBusyAction(`proof:${path}`);
     try {
-      const res = await fetch(
+      const res = await apiRequest<{ signedUrl: string }>(
         `/api/v1/payments/proof-upload-url?path=${encodeURIComponent(path)}`,
       );
-      const json = (await res.json()) as {
-        success: boolean;
-        data?: { signedUrl: string };
-        error?: { message: string };
-      };
-      if (res.ok && json.success && json.data?.signedUrl) {
-        window.open(json.data.signedUrl, "_blank", "noopener,noreferrer");
+      if (res.ok && res.data?.signedUrl) {
+        await openExternalDocument(res.data.signedUrl);
       } else {
         setNotice({
           type: "err",
-          text: json.error?.message ?? "Unable to load signed proof URL",
+          text: res.error?.message ?? "Unable to load signed proof URL",
         });
       }
     } finally {

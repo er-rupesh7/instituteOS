@@ -27,7 +27,7 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
-    const sa = await resolveSuperAdminContext();
+    const sa = await resolveSuperAdminContext(request);
     const body = await request.json().catch(() => null);
     const parsed = updatePlatformSettingSchema.safeParse(body);
     if (!parsed.success) {
