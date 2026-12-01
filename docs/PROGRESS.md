@@ -25,17 +25,19 @@
 - **Database Verification Tests ([diagnostics.test.ts](file:///Users/rupeshkumar/Documents/Antigravity%20Projects/Ed-Teach%20Platform/src/lib/diagnostics/diagnostics.test.ts))**:
   - Added tests for `not_configured` (`null` unavailable counts), `partially_configured` (OpenAPI 0 defs + `PGRST205`/`PGRST202`), `permission_denied` (`401`/`403`), and automated SQL verification asserting all 53 tables enable RLS, `question_answer_keys` restricts access to staff only, and all 4 private buckets set `public = false`.
 
+- **Consolidated One-Click Database Script (`supabase/ONE_CLICK_SETUP.sql`)**:
+  - Consolidated `0001`–`0007` + `0008` RLS & storage hardening into a single SQL Editor-compatible transactional script (`BEGIN; ... COMMIT;`) with 53 deduplicated tables, 53 RLS-enabled tables, separated Super Admin control, strict `director` vs `management` RBAC separation, `student-documents` upload/read policies, `get_schema_diagnostics()` RPC, non-CLI setup manifest (`platform_settings.database_setup_manifest`), optional demo-data separation (`supabase/seed.sql`), and trailing catalog verification queries.
+  - Updated `src/lib/diagnostics/collector.ts` & `src/components/diagnostics/DiagnosticsDashboardClient.tsx` to surface `setupMethod: "consolidated_one_click_setup"` honestly without faking CLI migration tracking.
+
 ### 2. Next Recommended Steps (Before Director Control Center / Phase 3)
-1. Apply SQL migrations `0001`–`0007` (+ optional `supabase/seed.sql`) via **Supabase Dashboard → SQL Editor** in ascending order (or `supabase db push` with the IPv4 Session Pooler) and verify `overallStatus = connected`, `publicTablesCount = 53`, `bucketCount = 5`, and `rlsCoveragePercent = 100%` at `/__local/diagnostics`.
-2. *(Recommended before direct-JWT director features)* Author hardening migration `0008` to align `director`/`management` RLS policies on `0001`–`0005` tables and `branding-assets`, add `student-documents` `INSERT` policy, and set `SET search_path = public` on `storage_path_org_id`.
-3. Begin **Phase 3 (Teacher, Student & Director Control Center Portals)**.
+1. Paste and run `supabase/ONE_CLICK_SETUP.sql` in **Supabase Dashboard → SQL Editor** and verify the trailing result table (`matched_tables_created = 53`, `matched_tables_with_rls = 53`, `valid_storage_buckets_present = 5`, `diagnostics_rpc_verified = true`), then verify at `/__local/diagnostics`.
+2. Begin **Phase 3 (Teacher, Student & Director Control Center Portals)**.
 
 ---
 
 ## Latest Verification Run
 - `npm run typecheck`: Passed (`0` errors)
 - `npm run lint`: Passed (`0` errors, `0` warnings)
-- `npm run test`: Passed — **9 test files, 38 tests**
+- `npm run test`: Passed — **9 test files, 39 tests** (including full static parity, RBAC separation, storage policy, and SQL Editor compatibility validation of `supabase/ONE_CLICK_SETUP.sql`)
 - `npm run build`: Passed cleanly (`/__local/diagnostics` & `/api/__local/diagnostics` built, gated to `404` in production)
-- `npm run test:e2e`: Passed — **10/10 Playwright tests** (`32.5s`), verifying `360px`–`1366px` responsiveness, production `404` lockout on `/__local/diagnostics` & `/api/__local/diagnostics`, and `403` onboarding gate
-- Dev diagnostics smoke check (`next dev --port 3102`): `/__local/diagnostics` -> HTTP `200`; `/api/__local/diagnostics` -> HTTP `200` reporting `overallStatus: "partially_configured"`, `schemaCount: null`, `tableCount: null`, `openApiPublicTableCount: 0`, `appliedCount: null`, `pendingCount: null`, `bucketCount: 0` (5/5 expected buckets `exists: false`), zero secrets/PII
+- `npm run test:e2e`: Passed — **10/10 Playwright tests** (`22.4s`)

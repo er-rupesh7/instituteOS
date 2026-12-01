@@ -113,18 +113,19 @@ Every single one of the **44 tables** across migrations `0001`–`0006` enables 
 
 ### Exact Safe Application Steps (Choose Option A or Option B)
 
-#### Option A: Supabase Dashboard → SQL Editor (Fastest, Works Over HTTPS Now)
-Run each file in **exact ascending order**, verifying zero errors after each script:
-1. `supabase/migrations/202612010001_core_tenancy_rbac.sql`
-2. `supabase/migrations/202612010002_crm_consent_students.sql`
-3. `supabase/migrations/202612010003_assessment_proctoring.sql`
-4. `supabase/migrations/202612010004_leveling_scholarships_academics_fees.sql`
-5. `supabase/migrations/202612010005_manual_payments_branding_superadmin.sql`
-6. `supabase/migrations/202612010006_institute_public_cms_and_hardening.sql`
-7. `supabase/migrations/202612010007_local_diagnostics_rpc.sql`
-8. *(Optional demo institute seed)* `supabase/seed.sql`
+#### Option A: Consolidated One-Click SQL Script (Recommended for Fresh Supabase Projects)
+Use the single consolidated script **`supabase/ONE_CLICK_SETUP.sql`**, which merges `0001`–`0007` plus `0008` RLS/storage/RBAC hardening into a single transaction (`BEGIN; ... COMMIT;`) without `psql` meta-commands:
+1. Open **Supabase Dashboard → SQL Editor → New query**.
+2. Paste the entire contents of `supabase/ONE_CLICK_SETUP.sql`.
+3. Click **RUN** once.
+4. Inspect the trailing verification result row returned at the bottom of SQL Editor (`matched_tables_created = 53`, `matched_tables_with_rls = 53`, `missing_tables = []`, `required_functions_present = 8`, `valid_storage_buckets_present = 5`, `pgcrypto_extension_present = 1`, `diagnostics_rpc_verified = true`).
+5. *(Optional)* Only if you want sample `"Apex Science Academy"` (`demo-academy`) demo data, run `supabase/seed.sql` separately afterwards.
+6. Refresh `http://localhost:3000/__local/diagnostics` in dev mode and confirm `overallStatus = connected`, setup mode `Consolidated ONE_CLICK_SETUP.sql (not CLI-tracked)` (`platform_settings.database_setup_manifest`), `bucketCount = 5`, and `rlsCoveragePercent = 100%`.
 
-#### Option B: Supabase CLI + Pooler (CLI Push)
+#### Option B: Individual Ordered Migrations in SQL Editor (Alternative)
+If applying files individually instead of `supabase/ONE_CLICK_SETUP.sql`, execute `202612010001` through `202612010007` in ascending order, keeping in mind the `0008` hardening recommendations resolved in `ONE_CLICK_SETUP.sql`.
+
+#### Option C: Supabase CLI + Pooler (CLI Push)
 1. Install Supabase CLI (`brew install supabase/tap/supabase`).
 2. Link your project over HTTPS:
    ```bash
@@ -144,8 +145,8 @@ Run each file in **exact ascending order**, verifying zero errors after each scr
 ---
 
 ## 7. Checklist Before Building the Director Control Center
-1. Apply migrations `0001`–`0007` (+ optional `seed.sql`) to the connected Supabase project.
-2. Refresh `/__local/diagnostics` and confirm `overallStatus = connected`, `tableCount >= 44`, `bucketCount = 5`, `rlsCoveragePercent = 100%`, and `missingTenantPolicyWarnings = []`.
-3. *(Recommended)* Author & apply migration `0008` to grant `'director'` / `'management'` parity across `0001`–`0005` RLS policies, add `student-documents` upload policy, add `director`/`management` to `branding-assets`, and set `SET search_path = public` on `storage_path_org_id`.
-4. Bootstrap your institute record (via `/super-admin` or `seed.sql`) and promote your personal operator account in `public.platform_admins`.
+1. Run `supabase/ONE_CLICK_SETUP.sql` in **Supabase Studio → SQL Editor** (or apply `0001`–`0007` via CLI).
+2. Refresh `/__local/diagnostics` and confirm `overallStatus = connected`, `publicTablesCount = 53`, `bucketCount = 5`, `rlsCoveragePercent = 100%`, and `missingTenantPolicyWarnings = []`.
+3. `supabase/ONE_CLICK_SETUP.sql` already includes the `0008` RBAC/RLS/Storage fixes (`director` governance parity without escalating `management`, separate `is_super_admin()` checks, `student-documents` upload RLS, `branding-assets` director/management write policy, and `search_path` hardening on `storage_path_org_id()`).
+4. Provision your institute record (via `/super-admin` or `seed.sql`) and promote your personal operator account in `public.platform_admins`.
 

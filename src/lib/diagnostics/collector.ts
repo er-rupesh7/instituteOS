@@ -111,6 +111,11 @@ export interface LocalDiagnosticsSnapshot {
     counts: Record<string, number | null>;
   };
   migrations: {
+    setupMethod:
+      | "cli_tracked"
+      | "consolidated_one_click_setup"
+      | "manual_or_unverified"
+      | "unavailable";
     totalFiles: number;
     files: string[];
     appliedVersions: string[] | null;
@@ -328,6 +333,7 @@ export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapsho
         counts: emptyCounts,
       },
       migrations: {
+        setupMethod: "unavailable",
         totalFiles: migrationFiles.length,
         files: migrationFiles,
         appliedVersions: null,
@@ -573,6 +579,7 @@ export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapsho
         },
       },
       migrations: {
+        setupMethod: "unavailable",
         totalFiles: migrationFiles.length,
         files: migrationFiles,
         appliedVersions: null,
@@ -624,6 +631,33 @@ export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapsho
     const versionPrefix = file.split("_")[0] ?? "";
     return !appliedSet.has(versionPrefix);
   });
+
+  let setupMethod:
+    | "cli_tracked"
+    | "consolidated_one_click_setup"
+    | "manual_or_unverified" =
+    appliedVersions.length > 0 ? "cli_tracked" : "manual_or_unverified";
+
+  if (appliedVersions.length === 0) {
+    try {
+      const settingsQuery = admin
+        .from("platform_settings")
+        .select("value_json") as unknown as {
+        eq?: (col: string, val: string) => { maybeSingle?: () => Promise<{ data?: { value_json?: { setup_method?: string } } | null }> };
+      };
+      const manifestRes = await settingsQuery
+        .eq?.("key", "database_setup_manifest")
+        .maybeSingle?.();
+      if (
+        manifestRes?.data?.value_json?.setup_method ===
+        "consolidated_one_click_setup"
+      ) {
+        setupMethod = "consolidated_one_click_setup";
+      }
+    } catch {
+      // Keep manual_or_unverified if manifest query is absent
+    }
+  }
 
   const schemas = parsed.schemas ?? [];
   const allTables = parsed.tables ?? [];
@@ -699,12 +733,17 @@ export async function collectLocalDiagnostics(): Promise<LocalDiagnosticsSnapsho
       counts: parsed.aggregateCounts ?? emptyCounts,
     },
     migrations: {
+      setupMethod,
       totalFiles: migrationFiles.length,
       files: migrationFiles,
       appliedVersions,
       appliedCount: appliedVersions.length,
-      pendingFiles,
-      pendingCount: pendingFiles.length,
+      pendingFiles:
+        setupMethod === "consolidated_one_click_setup" ? null : pendingFiles,
+      pendingCount:
+        setupMethod === "consolidated_one_click_setup"
+          ? null
+          : pendingFiles.length,
       seedStatus: parsed.seedDemoAcademyPresent ? "seeded" : "not_seeded",
       error: null,
     },

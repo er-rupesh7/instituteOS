@@ -434,4 +434,103 @@ describe("local developer diagnostics & production security lockout", () => {
     expect(m0005).toContain("('payment-proofs', 'payment-proofs', false)");
     expect(m0005).toContain("('branding-assets', 'branding-assets', true)");
   });
+
+  it("validates supabase/ONE_CLICK_SETUP.sql parity, RBAC separation, storage policies, and SQL Editor compatibility", () => {
+    const migDir = path.join(process.cwd(), "supabase", "migrations");
+    const setupPath = path.join(process.cwd(), "supabase", "ONE_CLICK_SETUP.sql");
+    expect(fs.existsSync(setupPath)).toBe(true);
+
+    const setupSql = fs.readFileSync(setupPath, "utf8");
+    const migTables = [
+      ...fs
+        .readdirSync(migDir)
+        .filter((f) => f.endsWith(".sql") && !f.includes("0007_"))
+        .map((f) => fs.readFileSync(path.join(migDir, f), "utf8"))
+        .join("\n")
+        .matchAll(/CREATE TABLE public\.([a-z0-9_]+)/g),
+    ].map((m) => m[1]);
+
+    const consolidatedTables = [
+      ...setupSql.matchAll(/CREATE TABLE public\.([a-z0-9_]+)/g),
+    ].map((m) => m[1]);
+    const consolidatedRls = new Set(
+      [
+        ...setupSql.matchAll(
+          /ALTER TABLE public\.([a-z0-9_]+) ENABLE ROW LEVEL SECURITY/g,
+        ),
+      ].map((m) => m[1]),
+    );
+
+    // Zero duplicate CREATE TABLE definitions & exact parity across all 53 tables
+    expect(consolidatedTables).toHaveLength(53);
+    expect(new Set(consolidatedTables).size).toBe(53);
+    for (const tbl of migTables) {
+      expect(consolidatedTables).toContain(tbl);
+      expect(consolidatedRls.has(tbl), `Missing RLS enable on ${tbl}`).toBe(true);
+    }
+
+    // Required functions including 0007 diagnostics RPC
+    for (const fn of [
+      "set_updated_at",
+      "is_super_admin",
+      "is_org_member",
+      "has_org_role",
+      "is_linked_parent",
+      "is_student_self",
+      "storage_path_org_id",
+      "get_schema_diagnostics",
+    ]) {
+      expect(setupSql).toContain(`FUNCTION public.${fn}(`);
+    }
+
+    // RBAC separation: governance-only policies MUST allow director but MUST NOT include management
+    for (const pol of [
+      "memberships_manage",
+      "organizations_update",
+      "org_branding_admin_write",
+      "institute_payment_settings_admin_write",
+      "fee_payments_admin_manage",
+      "scholarship_awards_admin",
+      "proctoring_events_staff_select",
+      "proctoring_snapshots_staff_select",
+      "audit_logs_select_admin",
+    ]) {
+      const match = setupSql.match(
+        new RegExp(`CREATE POLICY "${pol}"[\\s\\S]*?;`),
+      );
+      expect(match, `Policy ${pol} must exist`).not.toBeNull();
+      expect(match![0]).toContain("'director'");
+      expect(match![0]).not.toContain("'management'");
+    }
+
+    // question_answer_keys strictly academic staff only
+    const qakMatch = setupSql.match(
+      /CREATE POLICY "question_answer_keys_staff_only"[\s\S]*?;/,
+    );
+    expect(qakMatch).not.toBeNull();
+    expect(qakMatch![0]).toContain("'director'");
+    expect(qakMatch![0]).toContain("'teacher'");
+    expect(qakMatch![0]).not.toContain("'student'");
+    expect(qakMatch![0]).not.toContain("'parent'");
+    expect(qakMatch![0]).not.toContain("'management'");
+
+    // Storage buckets & hardened policies (4 private, 1 public, plus student-documents insert)
+    expect(setupSql).toContain("('proctoring-snapshots', 'proctoring-snapshots', false)");
+    expect(setupSql).toContain("('student-documents', 'student-documents', false)");
+    expect(setupSql).toContain("('fee-receipts', 'fee-receipts', false)");
+    expect(setupSql).toContain("('payment-proofs', 'payment-proofs', false)");
+    expect(setupSql).toContain("('branding-assets', 'branding-assets', true)");
+    expect(setupSql).toContain('CREATE POLICY "student_documents_bucket_insert"');
+    expect(setupSql).toContain('CREATE POLICY "student_documents_bucket_select"');
+
+    // SQL Editor compatibility & honest migration tracking
+    expect(setupSql).toContain("BEGIN;");
+    expect(setupSql).toContain("COMMIT;");
+    expect(setupSql).not.toMatch(/^\s*\\(i|echo|set|connect|dt|dn)\b/m);
+    expect(setupSql).not.toMatch(/CREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY/i);
+    expect(setupSql).not.toMatch(/INSERT\s+INTO\s+supabase_migrations\.schema_migrations/i);
+    expect(setupSql).toContain("'database_setup_manifest'");
+    expect(setupSql).toContain("matched_tables_with_rls");
+    expect(setupSql).toContain("diagnostics_rpc_verified");
+  });
 });

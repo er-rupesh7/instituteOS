@@ -568,16 +568,28 @@ export function DiagnosticsDashboardClient({
             </h2>
             <div className="space-y-2 text-xs">
               <p>
+                Setup mode:{" "}
+                <strong className="text-sky-300">
+                  {snapshot.migrations.setupMethod === "consolidated_one_click_setup"
+                    ? "Consolidated ONE_CLICK_SETUP.sql (not CLI-tracked)"
+                    : snapshot.migrations.setupMethod === "cli_tracked"
+                      ? "Supabase CLI migrations"
+                      : snapshot.migrations.setupMethod === "manual_or_unverified"
+                        ? "Manual / unverified"
+                        : "Unavailable"}
+                </strong>
+              </p>
+              <p>
                 Migration files on disk:{" "}
                 <strong>{snapshot.migrations.totalFiles}</strong>
               </p>
               <p>
-                Applied in DB:{" "}
+                CLI-tracked applied:{" "}
                 <strong>{fmtCount(snapshot.migrations.appliedCount)}</strong>
               </p>
               <p>
-                Pending migrations:{" "}
-                <strong>{fmtCount(snapshot.migrations.pendingCount, "Unknown")}</strong>
+                CLI pending:{" "}
+                <strong>{fmtCount(snapshot.migrations.pendingCount, "Unavailable (SQL Editor mode)")}</strong>
               </p>
               <p>
                 Seed status (<code>demo-academy</code>):{" "}
