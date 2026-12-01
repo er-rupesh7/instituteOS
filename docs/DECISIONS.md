@@ -55,3 +55,10 @@
 - **Context**: An institute owner/admin must never gain access to other institutes' tenants, platform metrics, or SaaS billing controls.
 - **Decision**: Enforce Super Admin authorization exclusively via `public.platform_admins` (`resolveSuperAdminContext()` + `is_super_admin()` RLS), completely separate from `organization_memberships`.
 - **Consequences**: Compromise or privilege escalation within one tenant cannot leak platform-wide data.
+
+## ADR-009: Institute-First Product Direction (Defer SaaS Sales Website)
+- **Date**: 2026-12-01
+- **Status**: Accepted
+- **Context**: The root website `/` and public auth flows were initially framed as a SaaS product-selling pitch ("Register Your Institute", portal directory cards). The immediate product goal is operating an actual coaching institute end to end while preserving multi-tenant database isolation for future institutes.
+- **Decision**: Reassign `/` to represent the configured active coaching institute's full public website, prioritize Student and Parent logins with Management/Staff login as a smaller secondary entry, add the `/management` portal, and defer any SaaS marketing website to a separate later phase.
+- **Consequences**: Immediate utility for the flagship coaching academy without sacrificing multi-tenant RLS, white-labeling, or Super Admin governance.

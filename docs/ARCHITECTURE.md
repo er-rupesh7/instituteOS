@@ -1,6 +1,6 @@
 # CoachHub — System Architecture Specification
 
-> **Status**: Living Source of Truth (v1.0)
+> **Status**: Living Source of Truth (v2.0 — Institute-First Direction)
 > **Last Updated**: 2026-12-01
 > **Target Stack**: Next.js (App Router), TypeScript (strict), Tailwind CSS, shadcn/ui, Supabase (PostgreSQL, Auth, Storage, Realtime), Zod, React Hook Form, TanStack Query, Zustand (scoped), Recharts, next-intl, Vitest, Playwright, Vercel.
 
@@ -9,30 +9,33 @@
 ## 1. Vision and Goals
 
 ### 1.1 Product Vision
-CoachHub is a multi-tenant SaaS platform purpose-built for Indian and global coaching institutes (NEET, JEE, Foundation, Boards, Competitive Exams). It unifies the entire academic and commercial lifecycle in a single tenant-isolated platform:
+CoachHub / InstituteOS is an **Institute Operating Platform** designed first and foremost to run a real coaching academy (Director/Head, Management Employees, Teachers, Students, Parents) end to end — while preserving strict multi-tenant PostgreSQL isolation underneath so additional institutes can be hosted later without architectural rewrites.
 
 ```text
-Enquiry → Registration → Parent Consent → Admission Test → Evaluation →
-Scholarship → Admission → Batch Allocation → Classes → DPPs →
-Attendance → Fees & Payments → Student Progress → Parent Reports
+Public Institute Website (/) → Enquiry / Admission Test Registration →
+Parent Consent → Online Proctored Test → Server Evaluation & Leveling →
+Scholarship Approval → Student Admission → Batch Allocation → Classes →
+DPPs → Attendance → Manual Fee Verification → Progress & Parent Reports
 ```
 
+**Important Scope Boundary**: The root application is **NOT** a SaaS product-selling website. Do not expose SaaS pricing funnels, product marketing copy, or self-serve tenant sales pages on `/`.
+
 ### 1.2 Primary Goals
-1. **Flagship Readiness**: Power the founder's own coaching academy on day one without single-tenant shortcuts.
-2. **True Multi-Tenancy**: Support independent onboarding, branding, domains/subdomains, policies, and strict data isolation for thousands of coaching organizations on shared infrastructure.
-3. **Exam Integrity & Fairness**: Server-authoritative timers, server-side scoring, zero answer leakage, resilient autosave, and human-in-the-loop proctoring (never auto-penalizing students from automated signals).
-4. **Low-End Device & Network Resilience**: Mobile-first PWA usable at `360px` width on budget Android devices and intermittent 3G/4G connections, with clean API contracts ready for a future Expo / React Native mobile app.
-5. **Minor Privacy & Compliance**: Verifiable guardian consent for camera proctoring and minor data processing, private storage with short-lived signed URLs, and comprehensive audit logging.
-6. **Multilingual Accessibility**: Native support for English (`en`), Hindi (`hi`), and Marathi (`mr`) via `next-intl`.
+1. **Institute-First Flagship Experience**: `/` renders the actual coaching institute's branded public website (introduction, why choose us, courses/batches, faculty, toppers/results, upcoming tests, announcements, testimonials, admission enquiry, contact details, and Student/Parent-first login entry points).
+2. **Role-Separated Internal Portals**: Distinct, mobile-responsive workspaces for `/student`, `/parent`, `/teacher`, `/management`, `/admin` (Director/Head & Institute Admin), and strictly isolated `/super-admin`.
+3. **Multi-Tenant Database Isolation**: Every record carries `organization_id` with PostgreSQL RLS so the same platform can serve one flagship institute today and multiple independent institutes later without mixing branding, students, academics, or finances.
+4. **Exam Integrity & Fairness**: Server-authoritative timers, server-side scoring, isolated answer keys, resilient autosave, and human-reviewed proctoring (never auto-penalizing students from telemetry).
+5. **Low-End Device & Network Resilience**: Mobile-first PWA usable at `360px` width on budget Android devices and slower networks, with `/api/v1/*` contracts ready for a future Expo / React Native app.
+6. **Minor Privacy & Multilingual Accessibility**: Verifiable guardian consent, private Supabase Storage signed URLs, audit logging, and English (`en`), Hindi (`hi`), and Marathi (`mr`) via `next-intl`.
 
 ---
 
 ## 2. Business Architecture
 
-### 2.1 SaaS Model & Tenant Hierarchy
-- **Platform Operator (Super Admin)**: Manages SaaS plans, tenant provisioning, global compliance, feature flags, and platform-wide health/billing.
-- **Coaching Organization (`organizations`)**: An independent institute tenant with its own slug (`<slug>.coachhub.in` or custom domain), public website configuration, branches (`branches`), academic sessions (`academic_sessions`), staff, students, parents, fee plans, and scholarship policies.
-- **SaaS Billing**: Tiered subscription plans (Starter, Growth, Pro, Enterprise) tracked in `saas_subscriptions` with usage metering (active students, proctoring storage GB, SMS/WhatsApp credits).
+### 2.1 Institute Operating Hierarchy & Future Multi-Institute Support
+- **Primary Mode (Institute-First)**: A deployment serves the configured active institute at `/` (configured via `config/institute.config.json` + `DEFAULT_INSTITUTE_SLUG` + database `organization_branding` and public content tables).
+- **Multi-Institute Support**: Additional institutes can be provisioned internally via `/super-admin` and accessed via `/[orgSlug]` or mapped `custom_domain`, with zero shared data leakage.
+- **SaaS Sales / Marketing Site**: Deferred to a separate future surface; SaaS subscription tables (`saas_plans`, `saas_subscriptions`) remain in the schema for internal Super Admin governance only.
 
 ### 2.2 End-to-End Business Value Chain
 1. **Acquisition (Public Website + Lead CRM)**: Institute publishes landing pages, courses, results, and enquiry/scholarship test registration forms. Leads flow into counselor pipelines with follow-ups and conversion tracking.
@@ -74,13 +77,21 @@ Attendance → Fees & Payments → Student Progress → Parent Reports
 
 ### 3.2 Roles & Permissions Matrix
 All roles are stored in `organization_memberships` (and `platform_admins` for `super_admin`):
-- `super_admin`: Platform-wide governance, tenant lifecycle, SaaS billing. Cannot silently mutate student academic records without audited support action.
-- `owner`: Full authority within their `organization_id`, including billing, staff roles, policy versions, and destructive actions.
-- `admin`: Day-to-day operations, CRM, admissions, proctoring review, scholarship approval, batches, fees, website content.
-- `teacher`: Question bank, test authoring, DPP generation, batch attendance, assigned student analytics & remedial plans.
-- `counsellor`: Leads CRM, follow-ups, admission test scheduling, enquiry-to-admission conversion.
-- `student`: Attempt assigned/open tests, view own published results, DPPs, attendance, remedial tasks.
-- `parent`: Linked via `student_guardians`; manage consent, view linked child's results, attendance, remedial progress, and fee payments.
+- `super_admin`: Platform-wide operator governance (`platform_admins` only). Strictly separated from institute admins; manages registered institutes, quotas, feature defaults, and platform audit logs.
+- `owner` / `director`: Institute Head / Director with full authority within their `organization_id`, including staff roles, branding, payment settings, scholarship/level policy versions, and financial approvals.
+- `admin`: Institute administrator handling day-to-day operations, admissions, proctoring review, scholarship approval, batches, manual payment verification, and website CMS.
+- `management` / `counsellor`: Management employees & admission counselors operating `/management` (CRM leads, follow-ups, student registration, fee desk submissions, attendance monitoring, and public announcements).
+- `teacher`: Operating `/teacher` (question bank, test builder, DPP generator, batch attendance marking, assigned student analytics & remedial mentoring).
+- `student`: Operating `/student` and `/student/exam/[attemptId]` (assigned/open tests, DPPs, published results, attendance, remedial tasks, and manual fee submissions).
+- `parent`: Operating `/parent` (linked via `student_guardians`; guardian consent grant/revocation, linked child's results, attendance, remedial progress, and manual fee submissions/history).
+
+### 3.3 Public Entry & Login Hierarchy
+- Root `/` is the institute's public homepage with institute introduction, why choose us, courses/batches, faculty, toppers, upcoming tests, announcements, testimonials, admission enquiry, contact information, and login links.
+- Login entry points prioritize:
+  1. **Student Login** (Primary — Phone OTP + Student access)
+  2. **Parent Login** (Primary — Phone OTP + Guardian access)
+  3. **Management / Staff Login** (Smaller secondary option leading to Director, Admin, Management Employee, and Teacher Email/Password authentication; post-login routing resolves exact role to `/admin`, `/management`, `/teacher`, or `/super-admin`).
+- Public self-serve SaaS onboarding (`/onboarding`) is removed from primary public CTAs and reserved for controlled operator provisioning.
 
 ---
 
@@ -127,30 +138,37 @@ All roles are stored in `organization_memberships` (and `platform_admins` for `s
 src/
 ├── app/
 │   ├── [locale]/                      # en | hi | mr (via next-intl)
-│   │   ├── (public)/                  # Platform marketing + /[orgSlug] microsites
-│   │   ├── (auth)/                    # Staff login, Student/Parent OTP login, Org onboarding
+│   │   ├── page.tsx                   # Institute public homepage (branding + CMS sections + Student/Parent-first login)
+│   │   ├── (public)/[orgSlug]/        # Multi-institute slug-scoped public website
+│   │   ├── (auth)/                    # Prioritized Student/Parent OTP login + secondary Management/Staff login
 │   │   ├── (portals)/
-│   │   │   ├── admin/                 # Owner / Admin / Counsellor workspace
-│   │   │   ├── teacher/               # Teacher workspace
-│   │   │   ├── student/               # Student portal + /exam/[attemptId] focus mode
-│   │   │   ├── parent/                # Parent portal
-│   │   │   └── super-admin/           # Platform SaaS control plane
+│   │   │   ├── student/               # Student portal + /student/exam/[attemptId] focus runner
+│   │   │   ├── parent/                # Parent portal (consent, child progress, manual fees)
+│   │   │   ├── teacher/               # Teacher workspace (questions, tests, DPPs, attendance, remedial)
+│   │   │   ├── management/            # Management employees & counselors (CRM, admissions, fee desk, notices)
+│   │   │   ├── admin/                 # Director / Institute Admin (verifications, branding, scholarships, proctoring, CMS)
+│   │   │   └── super-admin/           # Platform operator control center (strictly isolated)
 │   └── api/
 │       └── v1/                        # Versioned REST API (shared with future mobile app)
 │           ├── health/
-│           ├── auth/
-│           ├── orgs/
-│           ├── crm/
-│           ├── consent/
-│           ├── tests/
-│           ├── attempts/
-│           ├── proctoring/
-│           ├── scholarships/
-│           ├── batches/
-│           ├── attendance/
-│           ├── fees/
-│           ├── dpps/
-│           └── webhooks/
+│           ├── auth/                  # Session & role-aware portal resolver
+│           ├── branding/              # Deployment JSON + organization_branding
+│           ├── public-site/           # Public institute courses, faculty, toppers, testimonials, announcements
+│           ├── crm/                   # Leads & stage transitions
+│           ├── students/              # Student registration & admission
+│           ├── consent/               # Guardian consent grant/revoke
+│           ├── questions/             # Question bank + isolated answer keys
+│           ├── tests/                 # Test builder & published tests
+│           ├── attempts/              # Start/resume, autosave, idempotent server scoring
+│           ├── proctoring/            # Events, private snapshot upload URLs, admin review
+│           ├── scholarships/          # Versioned scholarship approvals
+│           ├── batches/               # Batches & student allocations
+│           ├── attendance/            # Daily attendance sessions & records
+│           ├── dpps/                  # DPP generator & submissions
+│           ├── remedial/              # Weak topics & remedial plans
+│           ├── fees/                  # Invoices & receipts
+│           ├── payments/              # Manual payment settings, submissions, proof URLs, admin verify
+│           └── super-admin/           # Platform-only institute & plan management
 ├── components/
 │   ├── ui/                            # shadcn/ui primitives
 │   ├── layouts/                       # Portal shells (Sidebar/BottomNav responsive)
@@ -301,16 +319,14 @@ Every page must pass automated and visual checks across:
 
 ---
 
-## 14. Development Roadmap
+## 14. Development Roadmap (Institute-First)
 
-1. **Phase 0 — Documentation & Tooling**: Architecture, DB schema, rules, Next.js + Tailwind + shadcn + Vitest + Playwright + next-intl setup.
-2. **Phase 1 — Database & Security Foundation**: Migrations, RLS policies, auth/tenant helpers, Zod schemas, tenant isolation test suite.
-3. **Phase 2 — Core Portal Shells & i18n**: Responsive layouts (`360px`–`1366px`), `en`/`hi`/`mr` translations, Staff & OTP Auth flows, Org onboarding.
-4. **Phase 3 — Public Microsite, CRM & Consent**: Website builder, lead pipeline, guardian consent engine.
-5. **Phase 4 — Question Bank, Test Builder & Online Exam Engine**: Answer-key isolation, server timer, autosave, seeded shuffle, idempotent submit, server scoring.
-6. **Phase 5 — Proctoring, Leveling & Scholarship Engine**: Snapshot uploads, review queue, `A+`–`D` assignment, versioned scholarships with approval & audit.
-7. **Phase 6 — Academic Operations**: Batches, attendance, DPP generator, weak-topic detection & remedial plans.
-8. **Phase 7 — Fees, Notifications & SaaS Billing**: Fee ledger, payment webhooks, notifications outbox, Super Admin & SaaS plans.
+1. **Phase 0–1 (Completed Foundation)**: Architecture, multi-tenant SQL migrations (`0001`–`0005`), RBAC, pure scoring/leveling/scholarship/remedial engines, manual payment verification system, white-label branding resolver, Super Admin control center, and unit/responsive test suites.
+2. **Phase 2 (Next): Institute Website & Login Realignment**: Database migration `0006` (`public_courses`, `faculty_members`, `topper_achievements`, `testimonials`, `announcements`, `director`/`management` roles, tightened `organizations` insert RLS), root `/` institute homepage with all 11 institute sections, Student/Parent-prioritized login entry + secondary Management login, role-aware post-login redirects (`/api/v1/auth/me`), and `/management` portal.
+3. **Phase 3: Teacher & Student Academic Portals**: Interactive Teacher Portal (`/teacher` Question Bank, Test Builder, DPP Generator, Attendance, Remedial Mentor UI) and live Student Portal (`/student` test list, live `/student/exam/[attemptId]` hydration, scorecards, DPPs).
+4. **Phase 4: Parent Consent, Proctoring & Scholarship Operations**: Interactive Parent Consent grant/revoke UI (`/parent`), Admin Proctoring Review & Scholarship Approval queues (`/admin`), and verified fee receipt generation (`fee-receipts` bucket).
+5. **Phase 5: Live Supabase Verification & Production Hardening**: Live PostgreSQL RLS cross-tenant isolation integration tests, SMS/Email notification dispatchers, and deployment readiness.
+6. **Phase 6 (Deferred): SaaS Marketing & Online Payment Gateways**: Separate SaaS sales website and optional gateway `PaymentProvider` adapters (Razorpay/Stripe/Cashfree).
 
 ---
 
