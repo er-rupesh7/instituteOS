@@ -144,6 +144,7 @@ export default async function SuperAdminPage() {
       portalTitle="CoachHub Super Admin"
       portalSubtitle="Platform Control Center • Strict Isolation"
       variant="sidebar"
+      tone="super-admin"
       navItems={SUPER_NAV}
     >
       {state.mode !== "ready" ? (

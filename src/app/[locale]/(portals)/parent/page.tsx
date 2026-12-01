@@ -1,6 +1,6 @@
-import { CalendarCheck, CreditCard, FileCheck2, Home } from "lucide-react";
+import { CalendarCheck, CreditCard, FileCheck2, Home, ShieldCheck } from "lucide-react";
 import { PortalShell } from "@/components/layouts/PortalShell";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "@/i18n/navigation";
 import { validateEnvironment } from "@/lib/env";
@@ -25,6 +25,7 @@ async function getParentFeeData() {
   if (!env.supabaseServerReady) {
     return {
       supabaseReady: false,
+      authenticated: false,
       invoices: [] as InvoiceItem[],
       payments: [] as PaymentHistoryItem[],
       paymentSettings: null as InstitutePaymentInfo | null,
@@ -39,6 +40,7 @@ async function getParentFeeData() {
   if (!user) {
     return {
       supabaseReady: true,
+      authenticated: false,
       invoices: [] as InvoiceItem[],
       payments: [] as PaymentHistoryItem[],
       paymentSettings: null as InstitutePaymentInfo | null,
@@ -54,6 +56,7 @@ async function getParentFeeData() {
   if (!links || links.length === 0) {
     return {
       supabaseReady: true,
+      authenticated: true,
       invoices: [] as InvoiceItem[],
       payments: [] as PaymentHistoryItem[],
       paymentSettings: null as InstitutePaymentInfo | null,
@@ -89,6 +92,7 @@ async function getParentFeeData() {
 
   return {
     supabaseReady: true,
+    authenticated: true,
     invoices: (invRes.data ?? []) as InvoiceItem[],
     payments: (payRes.data ?? []) as PaymentHistoryItem[],
     paymentSettings: (setRes.data ?? null) as InstitutePaymentInfo | null,
@@ -100,30 +104,47 @@ export default async function ParentPortalPage() {
 
   return (
     <PortalShell
-      portalTitle="Parent Portal"
-      portalSubtitle="Guardian Consent • Progress Reports • Fees"
+      portalTitle="Parent Trust Portal"
+      portalSubtitle="Guardian Consent • Attendance • Progress • Fees"
       variant="bottom-nav"
+      tone="parent"
       navItems={PARENT_NAV}
     >
       <div className="space-y-6">
+        <section className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <Badge variant="success" className="gap-1">
+                <ShieldCheck className="h-3.5 w-3.5" /> Guardian Verified Access
+              </Badge>
+              <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
+                Stay Informed on Your Child&apos;s Learning &amp; Safety
+              </h1>
+              <p className="max-w-2xl text-xs text-slate-600 sm:text-sm">
+                Review camera proctoring permissions, monitor daily attendance and test progress, and submit or track verified tuition fee receipts.
+              </p>
+            </div>
+            {!feeData.authenticated ? (
+              <Link
+                href="/login/otp?role=parent"
+                className="inline-flex min-h-11 items-center rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800"
+              >
+                Parent OTP Sign In
+              </Link>
+            ) : null}
+          </div>
+        </section>
+
         <Card id="consent">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>Minor Privacy & Camera Proctoring Consent</CardTitle>
-              <Badge variant="warning">Guardian Verification Required</Badge>
+              <CardTitle>Minor Privacy &amp; Camera Proctoring Consent</CardTitle>
+              <Badge variant="warning">Guardian Verification</Badge>
             </div>
             <CardDescription>
-              CoachHub requires explicit guardian consent before any minor student takes a camera-proctored online test.
+              Explicit guardian consent is required before any minor student takes a camera-proctored online test or has achievement results published.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <Link
-              href="/login/otp"
-              className="inline-flex min-h-11 items-center rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800"
-            >
-              Parent OTP Sign In
-            </Link>
-          </CardContent>
         </Card>
 
         <section id="fees">
@@ -137,9 +158,9 @@ export default async function ParentPortalPage() {
 
         <Card id="attendance">
           <CardHeader>
-            <CardTitle>Attendance & Academic Reports</CardTitle>
+            <CardTitle>Attendance &amp; Academic Reports</CardTitle>
             <CardDescription>
-              View daily batch attendance alerts, evaluated test percentiles, level placement, and remedial progress.
+              Daily batch attendance alerts, evaluated test percentiles, level placement, and remedial mentoring updates appear here.
             </CardDescription>
           </CardHeader>
         </Card>

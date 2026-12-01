@@ -322,8 +322,9 @@ Every page must pass automated and visual checks across:
 ## 14. Development Roadmap (Institute-First)
 
 1. **Phase 0–1 (Completed Foundation)**: Architecture, multi-tenant SQL migrations (`0001`–`0005`), RBAC, pure scoring/leveling/scholarship/remedial engines, manual payment verification system, white-label branding resolver, Super Admin control center, and unit/responsive test suites.
-2. **Phase 2 (Next): Institute Website & Login Realignment**: Database migration `0006` (`public_courses`, `faculty_members`, `topper_achievements`, `testimonials`, `announcements`, `director`/`management` roles, tightened `organizations` insert RLS), root `/` institute homepage with all 11 institute sections, Student/Parent-prioritized login entry + secondary Management login, role-aware post-login redirects (`/api/v1/auth/me`), and `/management` portal.
-3. **Phase 3: Teacher & Student Academic Portals**: Interactive Teacher Portal (`/teacher` Question Bank, Test Builder, DPP Generator, Attendance, Remedial Mentor UI) and live Student Portal (`/student` test list, live `/student/exam/[attemptId]` hydration, scorecards, DPPs).
+2. **Phase 2 (Completed): Institute Website & Login Realignment**: Database migration `0006` (`public_courses`, `faculty_members`, `topper_achievements`, `testimonials`, `announcements`, `director`/`management` roles, tightened `organizations` insert RLS), root `/` institute homepage with all 11 institute sections, Student/Parent-prioritized login entry + secondary Management login, role-aware post-login redirects (`/api/v1/auth/me`), and `/management` portal.
+2.5. **Phase 2.5 (Completed): Product Audit, UX Polish & Local Developer Control Center**: Complete product audit (`docs/PRODUCT_AUDIT.md`), portal visual tone differentiation, Sign Out + Home navigation + fixed `#hash` nav states, Management lead stage workflow, Admin Proctoring/Scholarship queue cards & student roster, Website Builder item publish/delete controls, gated `ALLOW_PUBLIC_ORG_ONBOARDING`, and strictly local-only (`NODE_ENV === "development"`) Developer Control Center at `/__local/diagnostics` backed by migration `0007` (`get_schema_diagnostics()`).
+3. **Phase 3 (Next): Teacher & Student Academic Portals**: Interactive Teacher Portal (`/teacher` Question Bank, Test Builder, DPP Generator, Attendance, Remedial Mentor UI) and live Student Portal (`/student` test list, live `/student/exam/[attemptId]` hydration, scorecards, DPPs).
 4. **Phase 4: Parent Consent, Proctoring & Scholarship Operations**: Interactive Parent Consent grant/revoke UI (`/parent`), Admin Proctoring Review & Scholarship Approval queues (`/admin`), and verified fee receipt generation (`fee-receipts` bucket).
 5. **Phase 5: Live Supabase Verification & Production Hardening**: Live PostgreSQL RLS cross-tenant isolation integration tests, SMS/Email notification dispatchers, and deployment readiness.
 6. **Phase 6 (Deferred): SaaS Marketing & Online Payment Gateways**: Separate SaaS sales website and optional gateway `PaymentProvider` adapters (Razorpay/Stripe/Cashfree).
@@ -352,6 +353,7 @@ Error codes are structured (`UNAUTHORIZED`, `FORBIDDEN`, `TENANT_MISMATCH`, `VAL
 - `INSTITUTE_CONFIG_PATH` (default `config/institute.config.json`)
 - `PAYMENT_PROVIDER` (default `manual`; gateway adapters deferred)
 - `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` (optional distributed rate limit; in-memory fallback in dev)
+- `ALLOW_PUBLIC_ORG_ONBOARDING` (optional `true` during initial bootstrap; defaults disabled so `/super-admin` provisions tenants)
 - `CRON_SECRET` (server-only)
 
 ### 15.3 White-Label & Manual Payment References

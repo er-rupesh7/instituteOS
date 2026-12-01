@@ -13,10 +13,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { validateEnvironment } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import {
+  ManagementLeadsClient,
+  type ManagementLeadRow,
+} from "@/components/modules/ManagementLeadsClient";
 import { Link } from "@/i18n/navigation";
 
 const MANAGEMENT_NAV = [
@@ -61,11 +64,11 @@ async function getManagementOverview() {
     admin
       .from("leads")
       .select(
-        "id, full_name, guardian_name, phone, interested_course, stage, tracking_code, created_at",
+        "id, full_name, guardian_name, phone, interested_course, stage, tracking_code",
       )
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false })
-      .limit(20),
+      .limit(30),
     admin
       .from("students")
       .select("id, full_name, admission_no, status")
@@ -86,7 +89,7 @@ async function getManagementOverview() {
     mode: "ready" as const,
     orgName,
     role: membership.role,
-    leads: leadsRes.data ?? [],
+    leads: (leadsRes.data ?? []) as ManagementLeadRow[],
     studentsCount: (studentsRes.data ?? []).length,
     pendingPaymentsCount: (pendingPayRes.data ?? []).length,
   };
@@ -97,13 +100,14 @@ export default async function ManagementPortalPage() {
 
   return (
     <PortalShell
-      portalTitle={state.mode === "ready" ? state.orgName : "Management Portal"}
+      portalTitle={state.mode === "ready" ? state.orgName : "Management Desk"}
       portalSubtitle={
         state.mode === "ready"
-          ? `Employee Desk (${state.role})`
+          ? `Operations Desk (${state.role})`
           : "Counselling • Admissions • Fee Desk"
       }
       variant="sidebar"
+      tone="management"
       navItems={MANAGEMENT_NAV}
     >
       {state.mode !== "ready" ? (
@@ -114,7 +118,7 @@ export default async function ManagementPortalPage() {
               {state.mode === "unconfigured"
                 ? `Supabase is not configured yet (missing: ${state.missingKeys.join(", ")}). Follow docs/SUPABASE_SETUP.md to connect your institute database.`
                 : state.mode === "unauthenticated"
-                  ? "Sign in with your institute management or counsellor account."
+                  ? "Sign in with your institute management or counsellor account to track enquiries, admissions, and fees."
                   : "Your account does not have an active management, counsellor, or admin membership."}
             </CardDescription>
           </CardHeader>
@@ -155,44 +159,12 @@ export default async function ManagementPortalPage() {
           <Card id="enquiries">
             <CardHeader>
               <CardTitle>Admission Enquiry Pipeline</CardTitle>
+              <CardDescription>
+                Update enquiry stages directly as counsellors follow up with families.
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              {state.leads.length === 0 ? (
-                <p className="text-sm text-slate-500">No enquiries yet.</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 text-xs text-slate-500">
-                      <tr>
-                        <th className="py-2 pr-4">Ref</th>
-                        <th className="py-2 pr-4">Student</th>
-                        <th className="py-2 pr-4">Guardian</th>
-                        <th className="py-2 pr-4">Course</th>
-                        <th className="py-2">Stage</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {state.leads.map((l) => (
-                        <tr key={l.id}>
-                          <td className="py-2 pr-4 font-mono text-xs">
-                            {l.tracking_code ?? "—"}
-                          </td>
-                          <td className="py-2 pr-4 font-medium">{l.full_name}</td>
-                          <td className="py-2 pr-4 text-slate-600">
-                            {l.guardian_name ?? "—"}
-                          </td>
-                          <td className="py-2 pr-4 text-slate-600">
-                            {l.interested_course ?? "—"}
-                          </td>
-                          <td className="py-2">
-                            <Badge>{l.stage}</Badge>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+              <ManagementLeadsClient initialLeads={state.leads} />
             </CardContent>
           </Card>
         </div>

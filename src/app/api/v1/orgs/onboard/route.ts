@@ -8,6 +8,14 @@ import { recordAuditLog } from "@/lib/security/audit";
 import { DEFAULT_LEVEL_BANDS } from "@/lib/domain/leveling";
 
 export async function POST(request: NextRequest) {
+  if (process.env.ALLOW_PUBLIC_ORG_ONBOARDING !== "true") {
+    return apiError(
+      "PUBLIC_ONBOARDING_DISABLED",
+      "Public institute self-onboarding is disabled. Provision new institutes from /super-admin or enable ALLOW_PUBLIC_ORG_ONBOARDING=true for initial setup.",
+      403,
+    );
+  }
+
   if (!isSupabaseConfigured()) {
     return apiError(
       "SUPABASE_NOT_CONFIGURED",

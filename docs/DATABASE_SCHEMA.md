@@ -122,3 +122,16 @@ erDiagram
 | `student-documents` | `false` | `<org_id>/<student_id>/<file>` | Org `owner`/`admin`/`counsellor` or uploader read |
 | `fee-receipts` | `false` | `<org_id>/<invoice_id>/<file>` | Server-generated receipts accessed via authorized signed URLs |
 | `branding-assets` | `true` | `<org_id>/<asset>` | Public read; org `owner`/`admin` write |
+
+---
+
+## 5. Implementation, Migration & Verification Matrix (Honest Status)
+
+> This matrix separates schema design from repository SQL artifacts and live PostgreSQL execution so documentation never overclaims unverified runtime state.
+
+| Layer | Current Repository State | Details |
+|---|---|---|
+| **1. Designed Schema** | Complete for MVP + CMS + Manual Payments | 6 entity groups spanning Platform/Super Admin, Multi-Tenant Organizations/RBAC, Public Website CMS, Leads/Consent/Students, Question Bank/Tests/Proctoring, Attendance/DPPs/Fees/Audit. |
+| **2. Migration Files Created** | 7 SQL migrations + 1 seed file authored | `202612010001_core_tenancy_rbac.sql`, `202612010002_crm_consent_students.sql`, `202612010003_assessment_proctoring.sql`, `202612010004_leveling_scholarships_academics_fees.sql`, `202612010005_manual_payments_branding_superadmin.sql`, `202612010006_institute_public_cms_and_hardening.sql`, `202612010007_local_diagnostics_rpc.sql`, and `supabase/seed.sql`. |
+| **3. Migrations Applied to Live DB** | Pending Supabase CLI / SQL push or inspector confirmation | Apply `0001`–`0007` against your linked Supabase project (`supabase db push`) and verify live via the local-only Developer Control Center at `/__local/diagnostics`. |
+| **4. Live DB Features Verified** | Mocked/Contract-verified in Vitest; Live DB pending | `0007` adds `public.get_schema_diagnostics()` (`SECURITY DEFINER`, revoked from `PUBLIC`/`anon`/`authenticated`, granted exclusively to `service_role`) to inspect live tables, columns, indexes, RLS status, policy counts, bucket metadata, and aggregate row counts without exposing PII or secrets. |

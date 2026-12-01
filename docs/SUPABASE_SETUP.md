@@ -45,7 +45,9 @@ Apply the SQL migrations in exact numerical order via **Supabase CLI** or **Supa
 3. `supabase/migrations/202612010003_assessment_proctoring.sql`
 4. `supabase/migrations/202612010004_leveling_scholarships_academics_fees.sql`
 5. `supabase/migrations/202612010005_manual_payments_branding_superadmin.sql`
-6. *(Optional for local/staging demo)* `supabase/seed.sql`
+6. `supabase/migrations/202612010006_institute_public_cms_and_hardening.sql`
+7. `supabase/migrations/202612010007_local_diagnostics_rpc.sql`
+8. *(Optional for local/staging demo)* `supabase/seed.sql`
 
 With Supabase CLI linked (`supabase link --project-ref YOUR_REF`):
 ```bash
@@ -84,3 +86,13 @@ Super Admin access is strictly isolated from institute memberships:
   - Private buckets (`public = false`): `payment-proofs`, `proctoring-snapshots`, `student-documents`, `fee-receipts` (accessible only via server-minted short-lived signed URLs).
   - Public bucket (`public = true`): `branding-assets` (institute logos/favicons).
 - **Logs & Audit**: Query `public.audit_logs` ordered by `created_at DESC` for immutable security and financial verification trails.
+
+---
+
+## 7. Local Developer Control Center (`/__local/diagnostics`)
+
+When running locally in development mode (`NODE_ENV === "development"`):
+
+1. Open `/__local/diagnostics` (or `/api/__local/diagnostics`) in your browser.
+2. Inspect live connection health (PostgreSQL, Auth, Storage, Realtime), aggregate non-PII institute stats, a collapsible read-only Database Schema Explorer (requiring migration `0007`), repository migration inventory (`0001`–`0007`), storage buckets, and tenant RLS verification checks.
+3. **Production Security Lockout**: In non-development builds (`NODE_ENV !== "development"`), middleware (`src/middleware.ts`), page (`src/app/__local/diagnostics/page.tsx`), and API (`src/app/api/__local/diagnostics/route.ts`) all return HTTP **404**, `robots.ts` disallows `/__local`, and no secrets, env values, or student PII are ever surfaced.

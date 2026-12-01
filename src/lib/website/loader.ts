@@ -88,6 +88,9 @@ export interface PublicInstitutePayload {
 export async function loadPublicInstitutePayload(
   requestedSlug?: string,
 ): Promise<PublicInstitutePayload | null> {
+  if (requestedSlug === "__local") {
+    return null;
+  }
   const env = validateEnvironment();
   const deploymentBranding = loadDeploymentBrandingConfig();
   const targetSlug = requestedSlug || env.defaultInstituteSlug;

@@ -12,7 +12,6 @@ const ROUTES = [
   "/en",
   "/hi",
   "/mr",
-  "/en/demo-academy",
   "/en/login/staff",
   "/en/login/otp",
   "/en/admin",
@@ -59,18 +58,29 @@ test("root / renders institute public website with Student/Parent-first login an
   await expect(page.getByText("Register Your Institute")).toHaveCount(0);
 });
 
-test("website builder supports adding, reordering, and toggling section visibility", async ({
+test("website builder gates unauthenticated access when configured or opens interactive preview offline", async ({
   page,
+  request,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
+  const pubRes = await request.get("/api/v1/public-site");
+  const pubJson = (await pubRes.json()) as {
+    success: boolean;
+    data: { supabaseConfigured: boolean };
+  };
+
   await page.goto("/en/admin/website");
+  if (pubJson.data.supabaseConfigured) {
+    await expect(page.getByText("Sign In Required")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Management Sign In" })).toBeVisible();
+  } else {
+    await expect(page.getByText("Homepage Sections")).toBeVisible();
+    await page.getByRole("button", { name: "Add" }).click();
+    await expect(page.getByText("Why Choose Our Institute").first()).toBeVisible();
 
-  await expect(page.getByText("Homepage Sections")).toBeVisible();
-  await page.getByRole("button", { name: "Add" }).click();
-  await expect(page.getByText("Why Choose Our Institute").first()).toBeVisible();
-
-  await page.getByRole("button", { name: "Live Preview" }).click();
-  await expect(page.getByText("Draft Layout Preview")).toBeVisible();
+    await page.getByRole("button", { name: "Live Preview" }).click();
+    await expect(page.getByText("Draft Layout Preview")).toBeVisible();
+  }
 });
 
 test("exam runner preview supports option selection and navigation", async ({
@@ -110,4 +120,27 @@ test("branding API, public-site API, and manual payment center work without cred
   await expect(
     page.getByText("Institute Payment Details (Manual / UPI / Bank)"),
   ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Institute Home" }).first()).toBeVisible();
+});
+
+test("local-only diagnostics endpoints return 404 in production runtime and public onboarding is gated", async ({
+  request,
+}) => {
+  const diagPageRes = await request.get("/__local/diagnostics");
+  expect(diagPageRes.status()).toBe(404);
+
+  const diagApiRes = await request.get("/api/__local/diagnostics");
+  expect(diagApiRes.status()).toBe(404);
+
+  const onboardRes = await request.post("/api/v1/orgs/onboard", {
+    data: {
+      instituteName: "Blocked Self Onboard",
+      slug: "blocked-self-onboard",
+      ownerName: "Test Owner",
+      ownerEmail: "owner@example.com",
+      password: "StrongPassword123!",
+      defaultLocale: "en",
+    },
+  });
+  expect(onboardRes.status()).toBe(403);
 });

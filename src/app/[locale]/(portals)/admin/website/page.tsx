@@ -33,6 +33,7 @@ export default async function AdminWebsiteBuilderPage() {
         portalTitle="Website Builder"
         portalSubtitle="Configure public homepage & sections"
         variant="sidebar"
+        tone="admin"
         navItems={WEBSITE_NAV}
       >
         <WebsiteBuilderClient
@@ -58,6 +59,7 @@ export default async function AdminWebsiteBuilderPage() {
       <PortalShell
         portalTitle="Website Builder"
         variant="sidebar"
+        tone="admin"
         navItems={WEBSITE_NAV}
       >
         <Card>
@@ -152,6 +154,7 @@ export default async function AdminWebsiteBuilderPage() {
       portalTitle="Institute Website Builder"
       portalSubtitle="Drag & Drop Sections • Preview • Publish"
       variant="sidebar"
+      tone="admin"
       navItems={WEBSITE_NAV}
     >
       <WebsiteBuilderClient

@@ -2,50 +2,44 @@
 
 ## Current Status
 - **Repository**: Connected to `https://github.com/er-rupesh7/instituteOS.git` (`main` branch).
-- **Latest Completed Phase**: **Phase 2 — Institute Public Website and Dynamic Page Builder** (Verified via Vitest + Playwright + TypeScript + ESLint + Next.js Build).
+- **Latest Completed Phase**: **Phase 2.5 — Product Audit, UI/UX Correction & Local Developer Control Center** (Verified via TypeScript, ESLint, Vitest, Next.js Build, Dev Diagnostics Smoke Check, and Playwright E2E).
 - **Date**: 2026-12-01
 
 ---
 
 ## Feature & Verification Matrix (Honest Status)
 
-### 1. Implemented and Tested (Verified via Vitest + Playwright + Build)
-- **Institute Public Website (`/`, `/[orgSlug]`, `/api/v1/public-site`)**:
-  - Replaced SaaS marketing homepage with an actual institute website (`InstitutePublicSite.tsx`) rendering configurable sections, prioritized **Student Login** & **Parent Login**, smaller secondary **Management & Faculty Login**, and expanded **Admission Enquiry** (`PublicEnquiryForm.tsx` capturing student, guardian, course, class, and enquiry source).
-- **Dynamic Homepage Builder & Versioning (`src/lib/website/sections.ts`, `WebsiteBuilderClient.tsx`, `/admin/website`)**:
-  - Unit & E2E tested (`website.test.ts`, `responsive.spec.ts`): all 10 reusable section types (`hero`, `text_image`, `faculty_grid`, `course_cards`, `topper_grid`, `testimonials`, `announcement_banner`, `admission_cta`, `contact_section`, `gallery`), drag-and-drop & arrow reordering, show/hide toggles, live draft preview, draft/publish versioning, and cross-tenant edit denial.
-  - Enforces explicit `publicationConsentGranted` permission before publishing topper results/photos or testimonials (`cmsTopperSchema`, `cmsTestimonialSchema`, DB `CHECK`, and RLS).
-- **White-Label Branding System (`config/institute.config.json`, `src/lib/branding/*`)**:
-  - Unit & E2E tested (`branding.test.ts`, `responsive.spec.ts`): `SYSTEM_DEFAULT_BRANDING < config/institute.config.json < organization_branding (DB)`.
-- **Admission Enquiry CRM (`POST /api/v1/crm/leads`, `PATCH /api/v1/crm/leads`)**:
-  - Unit tested with mocked Supabase (`website.test.ts`): creates lead + `ENQ-...` tracking code + initial `lead_activities` entry + staff in-app `notifications`.
-- **Role-Aware Auth & `/management` Portal**:
-  - Consolidated `isSupabaseConfigured()` to `validateEnvironment()`, added `director` & `management` roles, `GET /api/v1/auth/me`, `/management` portal, and role-based post-login redirects in `/login/otp` and `/login/staff`.
-- **Existing Verified Foundations**:
-  - Scoring, leveling, scholarship, remedial engines (`scoring.test.ts`, `engines.test.ts`)
-  - Manual payment verification & invoice ledger (`payments.test.ts`, `ManualPaymentCenter`, `AdminOperationsClient`)
-  - RBAC, Super Admin separation, rate limiting, private proof path guard, env validation (`security.test.ts`).
-- **Playwright Responsive & E2E Suite (`e2e/responsive.spec.ts`)**:
-  - 9/9 tests passed (6.3s): HTTP 200 and zero horizontal overflow across `360px`, `390px`, `768px`, `1024px`, `1366px` on all 14 routes + root `/` institute homepage verification + Website Builder section add/preview + Exam Runner preview + `/api/v1/branding` & `/api/v1/public-site`.
+### 1. Implemented and Verified (Typecheck + Lint + Vitest + Build + Playwright E2E)
+- **Full Product Audit ([PRODUCT_AUDIT.md](./PRODUCT_AUDIT.md))**:
+  - Inspected all public pages, logins, portals, CMS website builder, manual payment center, branding config, super admin, migrations, and security boundaries across all 10 audit criteria.
+- **UI/UX & Navigation Corrections**:
+  - Added role-aligned visual portal themes (`student`, `parent`, `teacher`, `management`, `admin`, `super-admin`), working **Sign Out**, **Institute Home** navigation, and proper `#hash` active highlights in `src/components/layouts/PortalShell.tsx`.
+  - Added shared skeleton primitives (`src/components/ui/skeleton.tsx`) and portal route loading skeleton (`src/app/[locale]/(portals)/loading.tsx`).
+  - Added interactive lead pipeline stage selector (`ManagementLeadsClient.tsx` -> `PATCH /api/v1/crm/leads`) on `/management`.
+  - Added `#proctoring` and `#scholarships` operational queue sections on `/admin`, loading/submitting states + `"Open Website Builder"` shortcut + admitted students roster table in `AdminOperationsClient.tsx`.
+  - Added item Publish/Unpublish toggles, Delete actions (`POST /api/v1/website/items`), submitting feedback, empty states, and enriched Live Preview in `WebsiteBuilderClient.tsx`.
+  - Replaced misleading `"Sign In"` CTA on `/teacher` with honest session recognition for authenticated staff.
+  - Gated public institute self-onboarding (`POST /api/v1/orgs/onboard`) behind `ALLOW_PUBLIC_ORG_ONBOARDING=true` (returns `403 PUBLIC_ONBOARDING_DISABLED` when disabled).
+- **Local-Only Developer Control Center (`/__local/diagnostics` & `/api/__local/diagnostics`)**:
+  - Implemented via Next.js escaped underscore routes (`src/app/%5F%5Flocal/diagnostics/page.tsx` and `src/app/api/%5F%5Flocal/diagnostics/route.ts`) + `src/lib/diagnostics/collector.ts` + `src/components/diagnostics/DiagnosticsDashboardClient.tsx`.
+  - Enforces **triple-layer production lockout** (`src/middleware.ts`, page `notFound()`, and API `404` whenever `NODE_ENV !== "development"`), plus `src/app/robots.ts` disallowing `/__local` and `/api/`.
+  - Strictly excludes environment secret values, raw connection strings, JWTs (`sanitizeErrorMessage`), and student/parent PII.
+- **Database Schema & Migration Separation (`docs/DATABASE_SCHEMA.md` & `supabase/migrations/202612010007_local_diagnostics_rpc.sql`)**:
+  - Clearly distinguishes (1) Designed schema, (2) Migration files authored (`0001`–`0007` + `seed.sql`), (3) Migrations actually applied, and (4) Live DB features verified.
 
-### 2. Implemented (Code Complete) — Not Integration-Tested Against Live PostgreSQL
-- **Supabase SQL Migrations (`0001`–`0006`) & `seed.sql`**:
-  - Including `202612010006_institute_public_cms_and_hardening.sql` (`website_page_versions`, `public_courses`, `faculty_members`, `topper_achievements`, `testimonials`, `announcements`, `organizations_insert` tightened to `is_super_admin()`, `director`/`management` roles, and expanded `leads` columns).
-  - Pending live PostgreSQL execution once Supabase credentials are added (`docs/SUPABASE_SETUP.md`).
-- **Database-Backed Website & Portal Mutations**:
-  - `/api/v1/website/pages`, `/api/v1/website/items`, `/api/v1/website/upload-url`, `/api/v1/auth/me`, `/management`, `/admin/website` — ready for live DB once `.env.local` is populated.
+### 2. Live Supabase & Migration Status (Observed During Verification)
+- **Supabase Project Connection**: `.env.local` is connected to Supabase (`databaseStatus: "connected"`, `authStatus: "healthy"`, `storageStatus: "connected"`, `bucketCount: 0`).
+- **Pending Live Migrations**: `/api/__local/diagnostics` (verified in dev mode at `http://127.0.0.1:3102`) reported `metadataSource: "unavailable"` because `public.get_schema_diagnostics()` is not yet in the live Supabase schema cache. Apply `supabase/migrations/202612010001` through `202612010007` (plus optional `supabase/seed.sql`) via `supabase db push` or Supabase SQL Editor to populate live tables, buckets, and the schema explorer.
 
-### 3. Development-Mode / Unconfigured-Credential Behavior
-- When Supabase credentials are missing/placeholders, `/` renders the deployment branding and default sections from `config/institute.config.json` with a clear setup notice, while `/api/v1/website/*` and `/api/v1/crm/leads` return `503 SUPABASE_NOT_CONFIGURED` instead of pretending writes succeeded.
-
-### 4. Next Recommended Phase (Waiting for Instruction)
-- **Phase 3**: Interactive `/teacher` portal (Question Bank, Test Builder, DPP Generator, Attendance, Remedial Mentor) and live `/student` + `/student/exam/[attemptId]` workflows.
+### 3. Next Recommended Phase (Waiting for Instruction)
+- **Phase 3**: Interactive `/teacher` portal (Question Bank, Test Builder, DPP Generator, Attendance, Remedial Mentor) and live `/student` + `/student/exam/[attemptId]` workflows, preceded by pushing migrations `0001`–`0007` and creating Storage buckets in Supabase.
 
 ---
 
 ## Latest Verification Run
 - `npm run typecheck`: Passed (0 errors)
 - `npm run lint`: Passed (0 errors, 0 warnings)
-- `npm run test`: Passed — 8 test files, 29 tests
-- `npm run build`: Passed — 31/31 routes compiled
-- `npm run test:e2e`: Passed — 9/9 Playwright tests (6.3s)
+- `npm run test`: Passed — 9 test files, 35 tests (`diagnostics.test.ts` adds 6 tests for dev-only access, prod 404 lockout, secret redaction, missing credentials, and PII-free RPC hierarchy)
+- `npm run build`: Passed — 32 static + dynamic/API routes compiled (`/__local/diagnostics` & `/api/__local/diagnostics` present in build, blocked by middleware/runtime in prod)
+- `npm run test:e2e`: Passed — 10/10 Playwright tests (10.0s), including `360px`–`1366px` overflow checks, production `404` lockout on `/__local/diagnostics` & `/api/__local/diagnostics`, and `403` onboarding gate
+- Dev diagnostics smoke check (`next dev --port 3102`): `/__local/diagnostics` -> HTTP 200; `/api/__local/diagnostics` -> HTTP 200 JSON (`databaseStatus: "connected"`, zero secrets/PII)

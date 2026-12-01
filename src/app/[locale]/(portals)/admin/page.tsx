@@ -157,6 +157,7 @@ export default async function AdminDashboardPage() {
         state.mode === "ready" ? `Role: ${state.role}` : "Organization Operations"
       }
       variant="sidebar"
+      tone="admin"
       navItems={ADMIN_NAV}
     >
       {state.mode !== "ready" ? (
@@ -280,6 +281,98 @@ export default async function AdminDashboardPage() {
               </CardContent>
             </Card>
           </section>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <section id="proctoring">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Proctoring Review Queue</CardTitle>
+                  <CardDescription>
+                    Flagged admission test attempts awaiting director or invigilator review.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {state.pendingReviews.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-slate-200 p-4 text-sm text-slate-500">
+                      No flagged test attempts currently pending proctoring review.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b border-slate-200 text-xs text-slate-500">
+                          <tr>
+                            <th className="py-2 pr-4">Attempt ID</th>
+                            <th className="py-2 pr-4">Risk Score</th>
+                            <th className="py-2">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {state.pendingReviews.map((review) => (
+                            <tr key={review.id}>
+                              <td className="py-2.5 pr-4 font-mono text-xs text-slate-700">
+                                {review.id.slice(0, 8)}...
+                              </td>
+                              <td className="py-2.5 pr-4 font-medium text-slate-900">
+                                {review.integrity_risk_score}
+                              </td>
+                              <td className="py-2.5">
+                                <Badge variant="warning">{review.proctoring_status}</Badge>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </section>
+
+            <section id="scholarships">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Scholarship Approvals</CardTitle>
+                  <CardDescription>
+                    Fee waiver recommendations generated from admission test scores.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {state.pendingAwards.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-slate-200 p-4 text-sm text-slate-500">
+                      No scholarship recommendations waiting for approval.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b border-slate-200 text-xs text-slate-500">
+                          <tr>
+                            <th className="py-2 pr-4">Award ID</th>
+                            <th className="py-2 pr-4">Waiver</th>
+                            <th className="py-2">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {state.pendingAwards.map((award) => (
+                            <tr key={award.id}>
+                              <td className="py-2.5 pr-4 font-mono text-xs text-slate-700">
+                                {award.id.slice(0, 8)}...
+                              </td>
+                              <td className="py-2.5 pr-4 font-semibold text-emerald-700">
+                                {award.recommended_percent}%
+                              </td>
+                              <td className="py-2.5">
+                                <Badge variant="warning">{award.status}</Badge>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </section>
+          </div>
         </div>
       )}
     </PortalShell>

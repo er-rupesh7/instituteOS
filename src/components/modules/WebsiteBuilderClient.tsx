@@ -104,6 +104,7 @@ export function WebsiteBuilderClient({
     latestPublishedVersion,
   );
   const [saving, setSaving] = useState(false);
+  const [itemBusy, setItemBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(
     null,
   );
@@ -239,141 +240,334 @@ export function WebsiteBuilderClient({
     }
   }
 
+  async function deleteCmsItem(
+    kind: "course" | "faculty" | "topper" | "announcement",
+    id: string,
+  ) {
+    setNotice(null);
+    setItemBusy(`delete:${kind}:${id}`);
+    try {
+      const res = await fetch("/api/v1/website/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, operation: "delete", id }),
+      });
+      const json = (await res.json()) as {
+        success: boolean;
+        error?: { message: string };
+      };
+      if (!res.ok || !json.success) {
+        setNotice({ type: "err", text: json.error?.message ?? "Failed to remove item" });
+        return;
+      }
+      if (kind === "course") setCourses((prev) => prev.filter((item) => item.id !== id));
+      if (kind === "faculty") setFaculty((prev) => prev.filter((item) => item.id !== id));
+      if (kind === "topper") setToppers((prev) => prev.filter((item) => item.id !== id));
+      if (kind === "announcement") {
+        setAnnouncements((prev) => prev.filter((item) => item.id !== id));
+      }
+      setNotice({ type: "ok", text: "Item deleted from website CMS." });
+    } finally {
+      setItemBusy(null);
+    }
+  }
+
+  async function togglePublishCourse(course: CmsCourseRow) {
+    setNotice(null);
+    setItemBusy(`toggle:course:${course.id}`);
+    try {
+      const nextState = !course.is_published;
+      const res = await fetch("/api/v1/website/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "course",
+          data: {
+            id: course.id,
+            title: course.title,
+            targetExam: course.target_exam,
+            eligibility: course.eligibility,
+            batchSchedule: course.batch_schedule,
+            feeSummary: course.fee_summary,
+            isPublished: nextState,
+          },
+        }),
+      });
+      const json = (await res.json()) as { success: boolean; error?: { message: string } };
+      if (!res.ok || !json.success) {
+        setNotice({ type: "err", text: json.error?.message ?? "Failed to update course visibility" });
+        return;
+      }
+      setCourses((prev) =>
+        prev.map((item) => (item.id === course.id ? { ...item, is_published: nextState } : item)),
+      );
+      setNotice({ type: "ok", text: nextState ? "Course published." : "Course unpublished." });
+    } finally {
+      setItemBusy(null);
+    }
+  }
+
+  async function togglePublishFaculty(member: CmsFacultyRow) {
+    setNotice(null);
+    setItemBusy(`toggle:faculty:${member.id}`);
+    try {
+      const nextState = !member.is_published;
+      const res = await fetch("/api/v1/website/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "faculty",
+          data: {
+            id: member.id,
+            fullName: member.full_name,
+            designation: member.designation,
+            subjectSpecialty: member.subject_specialty,
+            qualification: member.qualification,
+            experienceYears: member.experience_years,
+            photoUrl: member.photo_url ?? "",
+            isPublished: nextState,
+          },
+        }),
+      });
+      const json = (await res.json()) as { success: boolean; error?: { message: string } };
+      if (!res.ok || !json.success) {
+        setNotice({ type: "err", text: json.error?.message ?? "Failed to update faculty visibility" });
+        return;
+      }
+      setFaculty((prev) =>
+        prev.map((item) => (item.id === member.id ? { ...item, is_published: nextState } : item)),
+      );
+      setNotice({ type: "ok", text: nextState ? "Faculty published." : "Faculty unpublished." });
+    } finally {
+      setItemBusy(null);
+    }
+  }
+
+  async function togglePublishTopper(topper: CmsTopperRow) {
+    setNotice(null);
+    setItemBusy(`toggle:topper:${topper.id}`);
+    try {
+      const nextState = !topper.is_published;
+      const res = await fetch("/api/v1/website/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "topper",
+          data: {
+            id: topper.id,
+            studentName: topper.student_name,
+            examName: topper.exam_name,
+            rankOrScore: topper.rank_or_score,
+            achievementYear: topper.achievement_year,
+            publicationConsentGranted: topper.publication_consent_granted,
+            isPublished: nextState,
+          },
+        }),
+      });
+      const json = (await res.json()) as { success: boolean; error?: { message: string } };
+      if (!res.ok || !json.success) {
+        setNotice({ type: "err", text: json.error?.message ?? "Failed to update achievement visibility" });
+        return;
+      }
+      setToppers((prev) =>
+        prev.map((item) => (item.id === topper.id ? { ...item, is_published: nextState } : item)),
+      );
+      setNotice({ type: "ok", text: nextState ? "Achievement published." : "Achievement unpublished." });
+    } finally {
+      setItemBusy(null);
+    }
+  }
+
+  async function togglePublishAnnouncement(announcement: CmsAnnouncementRow) {
+    setNotice(null);
+    setItemBusy(`toggle:announcement:${announcement.id}`);
+    try {
+      const nextState = !announcement.is_published;
+      const res = await fetch("/api/v1/website/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "announcement",
+          data: {
+            id: announcement.id,
+            title: announcement.title,
+            summary: announcement.summary,
+            category: announcement.category,
+            isPublished: nextState,
+          },
+        }),
+      });
+      const json = (await res.json()) as { success: boolean; error?: { message: string } };
+      if (!res.ok || !json.success) {
+        setNotice({ type: "err", text: json.error?.message ?? "Failed to update announcement visibility" });
+        return;
+      }
+      setAnnouncements((prev) =>
+        prev.map((item) =>
+          item.id === announcement.id ? { ...item, is_published: nextState } : item,
+        ),
+      );
+      setNotice({ type: "ok", text: nextState ? "Announcement published." : "Announcement unpublished." });
+    } finally {
+      setItemBusy(null);
+    }
+  }
+
   async function addCourse(e: React.FormEvent) {
     e.preventDefault();
     setNotice(null);
-    const res = await fetch("/api/v1/website/items", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        kind: "course",
-        data: {
-          title: courseTitle,
-          targetExam: courseExam,
-          batchSchedule: courseSchedule,
-          isPublished: true,
-        },
-      }),
-    });
-    const json = (await res.json()) as {
-      success: boolean;
-      data?: { item: CmsCourseRow };
-      error?: { message: string };
-    };
-    if (res.ok && json.success && json.data) {
-      setCourses((prev) => [...prev, json.data!.item]);
-      setCourseTitle("");
-      setCourseExam("");
-      setCourseSchedule("");
-      setNotice({ type: "ok", text: "Course published." });
-    } else {
-      setNotice({ type: "err", text: json.error?.message ?? "Failed to save course" });
+    setItemBusy("add:course");
+    try {
+      const res = await fetch("/api/v1/website/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "course",
+          data: {
+            title: courseTitle,
+            targetExam: courseExam,
+            batchSchedule: courseSchedule,
+            isPublished: true,
+          },
+        }),
+      });
+      const json = (await res.json()) as {
+        success: boolean;
+        data?: { item: CmsCourseRow };
+        error?: { message: string };
+      };
+      if (res.ok && json.success && json.data) {
+        setCourses((prev) => [...prev, json.data!.item]);
+        setCourseTitle("");
+        setCourseExam("");
+        setCourseSchedule("");
+        setNotice({ type: "ok", text: "Course published." });
+      } else {
+        setNotice({ type: "err", text: json.error?.message ?? "Failed to save course" });
+      }
+    } finally {
+      setItemBusy(null);
     }
   }
 
   async function addFaculty(e: React.FormEvent) {
     e.preventDefault();
     setNotice(null);
-    const res = await fetch("/api/v1/website/items", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        kind: "faculty",
-        data: {
-          fullName: facName,
-          subjectSpecialty: facSubject,
-          qualification: facQual,
-          photoUrl: facPhoto,
-          isPublished: true,
-        },
-      }),
-    });
-    const json = (await res.json()) as {
-      success: boolean;
-      data?: { item: CmsFacultyRow };
-      error?: { message: string };
-    };
-    if (res.ok && json.success && json.data) {
-      setFaculty((prev) => [...prev, json.data!.item]);
-      setFacName("");
-      setFacSubject("");
-      setFacQual("");
-      setFacPhoto("");
-      setNotice({ type: "ok", text: "Faculty card published." });
-    } else {
-      setNotice({ type: "err", text: json.error?.message ?? "Failed to save faculty" });
+    setItemBusy("add:faculty");
+    try {
+      const res = await fetch("/api/v1/website/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "faculty",
+          data: {
+            fullName: facName,
+            subjectSpecialty: facSubject,
+            qualification: facQual,
+            photoUrl: facPhoto,
+            isPublished: true,
+          },
+        }),
+      });
+      const json = (await res.json()) as {
+        success: boolean;
+        data?: { item: CmsFacultyRow };
+        error?: { message: string };
+      };
+      if (res.ok && json.success && json.data) {
+        setFaculty((prev) => [...prev, json.data!.item]);
+        setFacName("");
+        setFacSubject("");
+        setFacQual("");
+        setFacPhoto("");
+        setNotice({ type: "ok", text: "Faculty card published." });
+      } else {
+        setNotice({ type: "err", text: json.error?.message ?? "Failed to save faculty" });
+      }
+    } finally {
+      setItemBusy(null);
     }
   }
 
   async function addTopper(e: React.FormEvent) {
     e.preventDefault();
     setNotice(null);
-    const res = await fetch("/api/v1/website/items", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        kind: "topper",
-        data: {
-          studentName: topName,
-          examName: topExam,
-          rankOrScore: topRank,
-          publicationConsentGranted: topConsent,
-          isPublished: topPublish,
-        },
-      }),
-    });
-    const json = (await res.json()) as {
-      success: boolean;
-      data?: { item: CmsTopperRow };
-      error?: { message: string };
-    };
-    if (res.ok && json.success && json.data) {
-      setToppers((prev) => [...prev, json.data!.item]);
-      setTopName("");
-      setTopExam("");
-      setTopRank("");
-      setTopConsent(false);
-      setTopPublish(false);
-      setNotice({ type: "ok", text: "Achievement record saved." });
-    } else {
-      setNotice({
-        type: "err",
-        text: json.error?.message ?? "Failed to save achievement",
+    setItemBusy("add:topper");
+    try {
+      const res = await fetch("/api/v1/website/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "topper",
+          data: {
+            studentName: topName,
+            examName: topExam,
+            rankOrScore: topRank,
+            publicationConsentGranted: topConsent,
+            isPublished: topPublish,
+          },
+        }),
       });
+      const json = (await res.json()) as {
+        success: boolean;
+        data?: { item: CmsTopperRow };
+        error?: { message: string };
+      };
+      if (res.ok && json.success && json.data) {
+        setToppers((prev) => [...prev, json.data!.item]);
+        setTopName("");
+        setTopExam("");
+        setTopRank("");
+        setTopConsent(false);
+        setTopPublish(false);
+        setNotice({ type: "ok", text: "Achievement record saved." });
+      } else {
+        setNotice({
+          type: "err",
+          text: json.error?.message ?? "Failed to save achievement",
+        });
+      }
+    } finally {
+      setItemBusy(null);
     }
   }
 
   async function addAnnouncement(e: React.FormEvent) {
     e.preventDefault();
     setNotice(null);
-    const res = await fetch("/api/v1/website/items", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        kind: "announcement",
-        data: {
-          title: annTitle,
-          summary: annSummary,
-          category: annCat,
-          isPublished: true,
-        },
-      }),
-    });
-    const json = (await res.json()) as {
-      success: boolean;
-      data?: { item: CmsAnnouncementRow };
-      error?: { message: string };
-    };
-    if (res.ok && json.success && json.data) {
-      setAnnouncements((prev) => [json.data!.item, ...prev]);
-      setAnnTitle("");
-      setAnnSummary("");
-      setNotice({ type: "ok", text: "Announcement published." });
-    } else {
-      setNotice({
-        type: "err",
-        text: json.error?.message ?? "Failed to save announcement",
+    setItemBusy("add:announcement");
+    try {
+      const res = await fetch("/api/v1/website/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "announcement",
+          data: {
+            title: annTitle,
+            summary: annSummary,
+            category: annCat,
+            isPublished: true,
+          },
+        }),
       });
+      const json = (await res.json()) as {
+        success: boolean;
+        data?: { item: CmsAnnouncementRow };
+        error?: { message: string };
+      };
+      if (res.ok && json.success && json.data) {
+        setAnnouncements((prev) => [json.data!.item, ...prev]);
+        setAnnTitle("");
+        setAnnSummary("");
+        setNotice({ type: "ok", text: "Announcement published." });
+      } else {
+        setNotice({
+          type: "err",
+          text: json.error?.message ?? "Failed to save announcement",
+        });
+      }
+    } finally {
+      setItemBusy(null);
     }
   }
 
@@ -722,7 +916,9 @@ export function WebsiteBuilderClient({
                   value={courseSchedule}
                   onChange={(e) => setCourseSchedule(e.target.value)}
                 />
-                <Button type="submit">Publish Course</Button>
+                <Button type="submit" disabled={itemBusy === "add:course"}>
+                  {itemBusy === "add:course" ? "Saving..." : "Publish Course"}
+                </Button>
               </form>
             </CardContent>
           </Card>
@@ -731,10 +927,47 @@ export function WebsiteBuilderClient({
               <CardTitle className="text-base">Published Courses</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
+              {courses.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-slate-200 p-4 text-slate-500">
+                  No courses created yet. Add one on the left.
+                </p>
+              ) : null}
               {courses.map((c) => (
-                <div key={c.id} className="rounded border border-slate-200 p-2.5">
-                  <p className="font-semibold">{c.title}</p>
-                  <p className="text-slate-500">{c.target_exam}</p>
+                <div
+                  key={c.id}
+                  className="flex items-start justify-between gap-2 rounded border border-slate-200 p-2.5"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold">{c.title}</p>
+                      <Badge variant={c.is_published ? "success" : "neutral"}>
+                        {c.is_published ? "Published" : "Hidden"}
+                      </Badge>
+                    </div>
+                    <p className="text-slate-500">{c.target_exam}</p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={itemBusy !== null}
+                      onClick={() => void togglePublishCourse(c)}
+                      title={c.is_published ? "Unpublish" : "Publish"}
+                      aria-label={c.is_published ? "Unpublish course" : "Publish course"}
+                      className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      {c.is_published ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={itemBusy !== null}
+                      onClick={() => void deleteCmsItem("course", c.id)}
+                      title="Delete course"
+                      aria-label="Delete course"
+                      className="rounded p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </CardContent>
@@ -770,7 +1003,9 @@ export function WebsiteBuilderClient({
                   value={facPhoto}
                   onChange={(e) => setFacPhoto(e.target.value)}
                 />
-                <Button type="submit">Publish Faculty Card</Button>
+                <Button type="submit" disabled={itemBusy === "add:faculty"}>
+                  {itemBusy === "add:faculty" ? "Saving..." : "Publish Faculty Card"}
+                </Button>
               </form>
             </CardContent>
           </Card>
@@ -779,12 +1014,49 @@ export function WebsiteBuilderClient({
               <CardTitle className="text-base">Faculty Directory</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
+              {faculty.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-slate-200 p-4 text-slate-500">
+                  No faculty cards added yet.
+                </p>
+              ) : null}
               {faculty.map((f) => (
-                <div key={f.id} className="rounded border border-slate-200 p-2.5">
-                  <p className="font-semibold">{f.full_name}</p>
-                  <p className="text-slate-500">
-                    {f.subject_specialty} • {f.qualification}
-                  </p>
+                <div
+                  key={f.id}
+                  className="flex items-start justify-between gap-2 rounded border border-slate-200 p-2.5"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold">{f.full_name}</p>
+                      <Badge variant={f.is_published ? "success" : "neutral"}>
+                        {f.is_published ? "Published" : "Hidden"}
+                      </Badge>
+                    </div>
+                    <p className="text-slate-500">
+                      {f.subject_specialty} • {f.qualification}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={itemBusy !== null}
+                      onClick={() => void togglePublishFaculty(f)}
+                      title={f.is_published ? "Unpublish" : "Publish"}
+                      aria-label={f.is_published ? "Unpublish faculty" : "Publish faculty"}
+                      className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      {f.is_published ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={itemBusy !== null}
+                      onClick={() => void deleteCmsItem("faculty", f.id)}
+                      title="Delete faculty"
+                      aria-label="Delete faculty"
+                      className="rounded p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </CardContent>
@@ -834,7 +1106,9 @@ export function WebsiteBuilderClient({
                   />
                   <span>Publish immediately on homepage</span>
                 </label>
-                <Button type="submit">Save Achievement</Button>
+                <Button type="submit" disabled={itemBusy === "add:topper"}>
+                  {itemBusy === "add:topper" ? "Saving..." : "Save Achievement"}
+                </Button>
               </form>
             </CardContent>
           </Card>
@@ -843,15 +1117,52 @@ export function WebsiteBuilderClient({
               <CardTitle className="text-base">Achievements List</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
+              {toppers.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-slate-200 p-4 text-slate-500">
+                  No achievements added yet.
+                </p>
+              ) : null}
               {toppers.map((t) => (
-                <div key={t.id} className="rounded border border-slate-200 p-2.5">
-                  <p className="font-semibold">
-                    {t.student_name} — {t.rank_or_score}
-                  </p>
-                  <p className="text-slate-500">
-                    {t.exam_name} • Consent:{" "}
-                    {t.publication_consent_granted ? "Verified" : "Pending"}
-                  </p>
+                <div
+                  key={t.id}
+                  className="flex items-start justify-between gap-2 rounded border border-slate-200 p-2.5"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold">
+                        {t.student_name} — {t.rank_or_score}
+                      </p>
+                      <Badge variant={t.is_published ? "success" : "neutral"}>
+                        {t.is_published ? "Published" : "Draft"}
+                      </Badge>
+                    </div>
+                    <p className="text-slate-500">
+                      {t.exam_name} • Consent:{" "}
+                      {t.publication_consent_granted ? "Verified" : "Pending"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={itemBusy !== null}
+                      onClick={() => void togglePublishTopper(t)}
+                      title={t.is_published ? "Unpublish" : "Publish"}
+                      aria-label={t.is_published ? "Unpublish topper" : "Publish topper"}
+                      className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      {t.is_published ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={itemBusy !== null}
+                      onClick={() => void deleteCmsItem("topper", t.id)}
+                      title="Delete topper"
+                      aria-label="Delete topper"
+                      className="rounded p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </CardContent>
@@ -899,7 +1210,9 @@ export function WebsiteBuilderClient({
                   value={annSummary}
                   onChange={(e) => setAnnSummary(e.target.value)}
                 />
-                <Button type="submit">Publish Announcement</Button>
+                <Button type="submit" disabled={itemBusy === "add:announcement"}>
+                  {itemBusy === "add:announcement" ? "Publishing..." : "Publish Announcement"}
+                </Button>
               </form>
             </CardContent>
           </Card>
@@ -908,10 +1221,49 @@ export function WebsiteBuilderClient({
               <CardTitle className="text-base">Active Notices</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
+              {announcements.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-slate-200 p-4 text-slate-500">
+                  No notices published yet.
+                </p>
+              ) : null}
               {announcements.map((a) => (
-                <div key={a.id} className="rounded border border-slate-200 p-2.5">
-                  <p className="font-semibold">{a.title}</p>
-                  <p className="text-slate-500">{a.category}</p>
+                <div
+                  key={a.id}
+                  className="flex items-start justify-between gap-2 rounded border border-slate-200 p-2.5"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold">{a.title}</p>
+                      <Badge variant={a.is_published ? "success" : "neutral"}>
+                        {a.is_published ? "Published" : "Hidden"}
+                      </Badge>
+                    </div>
+                    <p className="text-slate-500">{a.category}</p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={itemBusy !== null}
+                      onClick={() => void togglePublishAnnouncement(a)}
+                      title={a.is_published ? "Unpublish" : "Publish"}
+                      aria-label={
+                        a.is_published ? "Unpublish announcement" : "Publish announcement"
+                      }
+                      className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      {a.is_published ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={itemBusy !== null}
+                      onClick={() => void deleteCmsItem("announcement", a.id)}
+                      title="Delete announcement"
+                      aria-label="Delete announcement"
+                      className="rounded p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </CardContent>
@@ -924,21 +1276,40 @@ export function WebsiteBuilderClient({
           <CardHeader>
             <CardTitle className="text-base">Draft Layout Preview</CardTitle>
             <CardDescription>
-              Showing visible sections in current drag-and-drop order before publishing.
+              Showing visible sections in current order plus published content summary before publishing.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
+            <div className="flex flex-wrap gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+              <span>Published Courses: {courses.filter((c) => c.is_published).length}</span>
+              <span>•</span>
+              <span>Published Faculty: {faculty.filter((f) => f.is_published).length}</span>
+              <span>•</span>
+              <span>Published Toppers: {toppers.filter((t) => t.is_published).length}</span>
+              <span>•</span>
+              <span>
+                Active Notices: {announcements.filter((a) => a.is_published).length}
+              </span>
+            </div>
             {sections
               .filter((s) => s.visible)
               .map((s) => (
                 <div
                   key={s.id}
-                  className="rounded-lg border border-slate-200 bg-slate-50 p-4"
+                  className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs"
                 >
-                  <Badge className="mb-1">{s.type}</Badge>
-                  <p className="font-bold text-slate-900">{s.title}</p>
+                  <Badge className="mb-1.5">{s.type}</Badge>
+                  <p className="text-base font-bold text-slate-900">{s.title}</p>
                   {s.subtitle ? (
-                    <p className="text-xs text-slate-600">{s.subtitle}</p>
+                    <p className="mt-0.5 text-xs font-medium text-slate-600">{s.subtitle}</p>
+                  ) : null}
+                  {s.body ? (
+                    <p className="mt-2 text-xs leading-relaxed text-slate-600">{s.body}</p>
+                  ) : null}
+                  {s.ctaLabel ? (
+                    <span className="mt-3 inline-flex rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
+                      CTA: {s.ctaLabel} ({s.ctaHref || "#"})
+                    </span>
                   ) : null}
                 </div>
               ))}
